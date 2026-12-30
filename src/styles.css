@@ -3,15 +3,14 @@
 @theme {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "IBM Plex Serif", ui-serif, Georgia, "Times New Roman", serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas,
-    monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   --color-bg: #0b0d10;
   --color-surface: #12161c;
   --color-surface-2: #1a2028;
   --color-fg: #ece8e1;
   --color-muted: #8f948e;
-  --color-subtle: #6a706c;
+  --color-subtle: #969e9b;
   --color-border: #2a3038;
   --color-accent: #8fb9b2;
   --color-accent-fg: #0b0d10;
@@ -78,4 +77,18 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+.panel {
+  @apply min-w-0 rounded-xl bg-surface p-4 shadow-[var(--shadow-border)] sm:p-5;
+}
+.panel h2,
+summary {
+  @apply font-serif text-lg tracking-tight;
+}
+summary {
+  @apply cursor-pointer;
+}
+details[open] > summary {
+  @apply mb-4;
 }

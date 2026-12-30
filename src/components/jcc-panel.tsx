@@ -11,6 +11,7 @@ const MODES: { id: JccMode; label: string }[] = [
 ];
 
 export function JccPanel() {
+  const plus = useWorkbench((s) => s.correction.cylinder > 0);
   const jccMode = useWorkbench((s) => s.jccMode);
   const jccPower = useWorkbench((s) => s.jccPower);
   const setJccMode = useWorkbench((s) => s.setJccMode);
@@ -26,15 +27,15 @@ export function JccPanel() {
             {jccMode === "off"
               ? "JCC is out of the trial frame"
               : jccMode === "axis"
-                ? "Handles on the cylinder axis — flip, then chase the red"
-                : "Dots on the cylinder axis — red add, white subtract"}
+                ? plus
+                  ? "Rotate toward preferred white marks (+cyl)"
+                  : "Rotate toward preferred red marks (−cyl)"
+                : plus
+                  ? "White on axis adds plus cylinder, red reduces it"
+                  : "Red on axis adds minus cylinder, white reduces it"}
           </p>
         </div>
-        <Button
-          variant="primary"
-          onClick={flipJcc}
-          disabled={jccMode === "off"}
-        >
+        <Button variant="primary" onClick={flipJcc} disabled={jccMode === "off"}>
           <Repeat className="size-4" strokeWidth={2} />
           Flip
         </Button>
@@ -53,9 +54,7 @@ export function JccPanel() {
             aria-selected={jccMode === m.id}
             className={cn(
               "h-10 rounded-md text-sm font-medium transition-[background-color,color] duration-150 ease-out",
-              jccMode === m.id
-                ? "bg-surface-2 text-fg"
-                : "text-muted hover:text-fg",
+              jccMode === m.id ? "bg-surface-2 text-fg" : "text-muted hover:text-fg",
             )}
             onClick={() => setJccMode(m.id)}
           >

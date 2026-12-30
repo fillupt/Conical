@@ -1,24 +1,16 @@
 # Conoid
 
-Conoid is a browser-based teaching tool for simulating the optics of performing a Jackson Cross Cylinder (JCC) refinement during refraction.
+Conoid is a browser-based distance refraction teaching tool. Start with **Fog and defog**. Confirm clear focus, add +1.00 D, then reduce the fog in 0.25 D steps. Compare the first clear focus with one extra minus step and return to the relaxed endpoint.
 
-It helps visualize:
+## Optical model
 
-- residual astigmatism
-- the conoid / Sturm interval
-- power-wave behavior during JCC flipping
-- patient vs trial lens correction and axis/power errors
+The patient Rx represents the relaxed eye at infinity. Automatic accommodation responds instantly to positive residual spherical equivalent up to the available amplitude. Manual mode lets you demonstrate excess response. Off holds accommodation at zero. The response is subtracted from residual sphere and held constant across both JCC faces.
 
-The app is intentionally static so it can be published directly to GitHub Pages without a server, database, or authentication layer.
+Open **Show technical optics** to compare relaxed, accommodated and presented refractions. Dashed relaxed focal positions include the same JCC as the current presentation. The retinal image illustrates geometric defocus. It does not predict measured acuity or individual perception.
 
-## Features
+**Maintain spherical equivalent** applies opposite sphere in 0.25 D steps for each accumulated 0.50 D change in trial cylinder. A single 0.25 D cylinder step can leave 0.125 D uncompensated. Manual sphere changes reset the reference.
 
-- interactive patient and correction refraction inputs
-- JCC axis/power mode controls
-- flip behavior to simulate cylinder axis refinement
-- residual prescription readout and spherical-equivalent guidance
-- preset cases for common refraction scenarios
-- responsive layout suitable for desktop and mobile
+Run `npm test` for optical and exercise tests.
 
 ## Tech stack
 

@@ -1,5 +1,5 @@
 import { Minus, Plus } from "lucide-react";
-import { useEffect, useRef, type PointerEvent } from "react";
+import { useEffect, useRef, type MouseEvent, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { formatD, padAxis, type Rx } from "@/lib/optics";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,9 @@ function useHold(fn: () => void, enabled: boolean) {
   useEffect(() => () => clear(), []);
 
   return {
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (event.detail === 0 && enabled) fnRef.current();
+    },
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
       if (e.button !== 0) return;
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -91,9 +94,7 @@ export function Stepper({
           {value}
         </span>
         {unit ? (
-          <span className="text-xs font-medium tracking-wide text-subtle uppercase">
-            {unit}
-          </span>
+          <span className="text-xs font-medium tracking-wide text-subtle uppercase">{unit}</span>
         ) : null}
       </div>
       <Button
@@ -112,30 +113,18 @@ export function Stepper({
 
 export function RxSep({ children }: { children: string }) {
   return (
-    <span
-      className="self-center font-mono text-lg text-subtle"
-      aria-hidden="true"
-    >
+    <span className="self-center font-mono text-lg text-subtle" aria-hidden="true">
       {children}
     </span>
   );
 }
 
-export function RxText({
-  sphere,
-  cylinder,
-  axis,
-  className,
-}: Rx & { className?: string }) {
+export function RxText({ sphere, cylinder, axis, className }: Rx & { className?: string }) {
   return (
     <span className={cn("font-mono tabular-nums", className)}>
-      <span className={sphere < -0.001 ? "text-plus" : undefined}>
-        {formatD(sphere)}
-      </span>
+      <span className={sphere < -0.001 ? "text-plus" : undefined}>{formatD(sphere)}</span>
       <span className="text-subtle"> DS / </span>
-      <span className={cylinder < -0.001 ? "text-plus" : undefined}>
-        {formatD(cylinder)}
-      </span>
+      <span className={cylinder < -0.001 ? "text-plus" : undefined}>{formatD(cylinder)}</span>
       <span className="text-subtle"> DC × </span>
       {padAxis(axis)}
     </span>

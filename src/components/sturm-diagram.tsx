@@ -1,33 +1,23 @@
-import {
-  type Rx,
-  classifyResidual,
-  formatD,
-  padAxis,
-  qty,
-  sturmOf,
-} from "@/lib/optics";
+import { useState } from "react";
+import { type Rx, classifyResidual, formatD, padAxis, qty, plotRange, sturmOf } from "@/lib/optics";
 
 type SturmDiagramProps = {
-  residual: Rx;
+  rx: Rx;
+  sturm: ReturnType<typeof sturmOf>;
+  ghost: ReturnType<typeof sturmOf>;
 };
 
 const W = 720;
 const H = 300;
 const LENS_X = 92;
 const RETINA_X = 470;
-const PX_PER_D = 56;
-const Y = 142;
-const H_RAY = 42;
-const CLAMP_D = 3.2;
-const GLOBE_R = 86;
-
-function xOfD(d: number) {
-  const c = Math.max(-CLAMP_D, Math.min(CLAMP_D, d));
-  return qty(RETINA_X + c * PX_PER_D);
-}
-
-export function SturmDiagram({ residual }: SturmDiagramProps) {
-  const sturm = sturmOf(residual);
+const Y = 142,
+  H_RAY = 42,
+  GLOBE_R = 86;
+export function SturmDiagram({ rx: residual, sturm, ghost }: SturmDiagramProps) {
+  const [show, setShow] = useState(false);
+  const range = plotRange(sturm, ...(show ? [ghost] : []));
+  const xOfD = (d: number) => qty(RETINA_X + (d * 198) / range);
   const xAnt = xOfD(sturm.anterior.power);
   const xPost = xOfD(sturm.posterior.power);
   const xSe = xOfD(sturm.se);
@@ -40,13 +30,16 @@ export function SturmDiagram({ residual }: SturmDiagramProps) {
         <div>
           <h2 className="font-serif text-lg tracking-tight">Sturm’s conoid</h2>
           <p className="text-xs text-muted">
-            Dioptric space along the eye. Minus sits in front of the retina;
-            plus sits behind it.
+            Dioptric space along the eye. Minus sits in front of the retina; plus sits behind it.
           </p>
         </div>
         <p className="text-xs text-accent">{classification}</p>
       </header>
 
+      <label className="mt-2 flex gap-2 text-xs text-muted">
+        <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />
+        Show relaxed focal positions (dashed)
+      </label>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="w-full"
@@ -121,24 +114,15 @@ export function SturmDiagram({ residual }: SturmDiagramProps) {
         </text>
 
         <g clipPath={`url(#${clipId})`}>
-          <Envelope
-            focusX={xAnt}
-            color="var(--color-myopic)"
-            height={H_RAY}
-          />
+          <Envelope focusX={xAnt} color="var(--color-myopic)" height={H_RAY} />
           {!sturm.spherical ? (
-            <Envelope
-              focusX={xPost}
-              color="var(--color-hyperopic)"
-              height={H_RAY * 0.62}
-              dashed
-            />
+            <Envelope focusX={xPost} color="var(--color-hyperopic)" height={H_RAY * 0.62} dashed />
           ) : null}
         </g>
 
         <line
           x1={LENS_X + 10}
-          x2={xOfD(CLAMP_D)}
+          x2={xOfD(range)}
           y1={Y}
           y2={Y}
           stroke="var(--color-border)"
@@ -146,7 +130,7 @@ export function SturmDiagram({ residual }: SturmDiagramProps) {
           strokeDasharray="2 4"
         />
 
-        {!sturm.spherical && Math.abs(xSe - RETINA_X) > 18 ? (
+        {!sturm.spherical ? (
           <g>
             <circle
               cx={xSe}
@@ -171,23 +155,38 @@ export function SturmDiagram({ residual }: SturmDiagramProps) {
           </g>
         ) : null}
 
-        <Screen
-          x={xAnt}
-          lineDeg={sturm.anterior.line}
-          color="var(--color-myopic)"
-        />
-        {!sturm.spherical && Math.abs(xPost - xAnt) > 20 ? (
-          <Screen
-            x={xPost}
-            lineDeg={sturm.posterior.line}
-            color="var(--color-hyperopic)"
-          />
-        ) : null}
+        {show &&
+          (ghost.spherical ? [ghost.anterior] : [ghost.anterior, ghost.posterior]).map((f, i) => (
+            <line
+              key={i}
+              x1={xOfD(f.power)}
+              x2={xOfD(f.power)}
+              y1={Y - 65}
+              y2={Y + 58}
+              stroke="var(--color-fg)"
+              strokeWidth="2"
+              strokeDasharray="6 4"
+            />
+          ))}
         {sturm.spherical ? (
-          <circle cx={xAnt} cy={Y} r="4" fill="var(--color-accent)" />
-        ) : null}
-
-        <DiopterRuler />
+          <circle cx={xAnt} cy={Y} r="5" fill="var(--color-accent)" />
+        ) : (
+          (
+            [
+              [xAnt, -38, sturm.anterior.line, "var(--color-myopic)"],
+              [xPost, 38, sturm.posterior.line, "var(--color-hyperopic)"],
+            ] as const
+          ).map(([x, dy, angle, color], i) => (
+            <g key={i}>
+              <line x1={x} x2={x} y1={Y} y2={Y + dy} stroke={color} />
+              <circle cx={x} cy={Y} r="3" fill={color} />
+              <g transform={"translate(0 " + dy + ")"}>
+                <Screen x={x} lineDeg={angle} color={color} />
+              </g>
+            </g>
+          ))
+        )}
+        <DiopterRuler range={range} xOfD={xOfD} />
       </svg>
 
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4">
@@ -208,7 +207,10 @@ export function SturmDiagram({ residual }: SturmDiagramProps) {
           }
         />
         <Stat k="Interval of Sturm" v={`${formatD(sturm.interval)} D`} />
-        <Stat k="Spherical equivalent" v={`${formatD(sturm.se)} D`} />
+        <Stat
+          k={sturm.spherical ? "Spherical equivalent" : "COLC (spherical equivalent)"}
+          v={`${formatD(sturm.se)} D`}
+        />
       </dl>
     </section>
   );
@@ -259,15 +261,7 @@ function Envelope({
   );
 }
 
-function Screen({
-  x,
-  lineDeg,
-  color,
-}: {
-  x: number;
-  lineDeg: number;
-  color: string;
-}) {
+function Screen({ x, lineDeg, color }: { x: number; lineDeg: number; color: string }) {
   const s = 13;
   const rad = (lineDeg * Math.PI) / 180;
   const dx = qty((s - 3) * Math.cos(rad));
@@ -297,27 +291,18 @@ function Screen({
   );
 }
 
-function DiopterRuler() {
-  const ticks = [-3, -2, -1, 0, 1, 2, 3];
+function DiopterRuler({ range, xOfD }: { range: number; xOfD: (d: number) => number }) {
+  const ticks =
+    range <= 4
+      ? Array.from({ length: range * 2 + 1 }, (_, i) => i - range)
+      : [-range, -Math.floor(range / 2), 0, Math.floor(range / 2), range];
   const y = H - 28;
   return (
     <g>
-      <line
-        x1={xOfD(-3.1)}
-        x2={xOfD(3.1)}
-        y1={y}
-        y2={y}
-        stroke="var(--color-border)"
-      />
+      <line x1={xOfD(-range)} x2={xOfD(range)} y1={y} y2={y} stroke="var(--color-border)" />
       {ticks.map((d) => (
         <g key={d}>
-          <line
-            x1={xOfD(d)}
-            x2={xOfD(d)}
-            y1={y - 5}
-            y2={y + 5}
-            stroke="var(--color-muted)"
-          />
+          <line x1={xOfD(d)} x2={xOfD(d)} y1={y - 5} y2={y + 5} stroke="var(--color-muted)" />
           <text
             x={xOfD(d)}
             y={y + 18}
@@ -331,7 +316,7 @@ function DiopterRuler() {
         </g>
       ))}
       <text
-        x={xOfD(-3.1)}
+        x={xOfD(-range)}
         y={y - 10}
         fontSize="9"
         fill="var(--color-subtle)"
@@ -340,7 +325,7 @@ function DiopterRuler() {
         anterior
       </text>
       <text
-        x={xOfD(3.1)}
+        x={xOfD(range)}
         y={y - 10}
         textAnchor="end"
         fontSize="9"

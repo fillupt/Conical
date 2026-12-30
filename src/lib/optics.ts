@@ -65,7 +65,7 @@ export function fromPowerVector(v: PowerVector): Rx {
   }
   const cylinder = -2 * mag;
   const sphere = v.M - cylinder / 2;
-  const axis = normalizeAxis(((Math.atan2(v.J45, v.J0) * 180) / Math.PI) / 2);
+  const axis = normalizeAxis((Math.atan2(v.J45, v.J0) * 180) / Math.PI / 2);
   return { sphere: roundTiny(sphere), cylinder: roundTiny(cylinder), axis };
 }
 
@@ -117,17 +117,10 @@ export function powerAtMeridian(rx: Rx, thetaDeg: number): number {
  * Axis check: plus meridians sit at trial-axis ±45° (the handles align with axis).
  * Power check: plus meridian sits on the trial axis (flip 0) or 90° from it (flip 1).
  */
-export function jccRx(
-  trialAxis: number,
-  mode: JccMode,
-  power: number,
-  flip: 0 | 1,
-): Rx | null {
+export function jccRx(trialAxis: number, mode: JccMode, power: number, flip: 0 | 1): Rx | null {
   if (mode === "off" || power <= 0) return null;
   const plus =
-    mode === "axis"
-      ? trialAxis + (flip === 0 ? 45 : -45)
-      : trialAxis + (flip === 0 ? 0 : 90);
+    mode === "axis" ? trialAxis + (flip === 0 ? 45 : -45) : trialAxis + (flip === 0 ? 0 : 90);
   return {
     sphere: power,
     cylinder: -2 * power,
@@ -193,14 +186,10 @@ export function classifyResidual(rx: Rx): string {
   const s1 = z1 ? 0 : Math.sign(p1);
   const s2 = z2 ? 0 : Math.sign(p2);
   if (s1 <= 0 && s2 <= 0 && s1 + s2 < 0) {
-    return s1 === 0 || s2 === 0
-      ? "Simple myopic astigmatism"
-      : "Compound myopic astigmatism";
+    return s1 === 0 || s2 === 0 ? "Simple myopic astigmatism" : "Compound myopic astigmatism";
   }
   if (s1 >= 0 && s2 >= 0 && s1 + s2 > 0) {
-    return s1 === 0 || s2 === 0
-      ? "Simple hyperopic astigmatism"
-      : "Compound hyperopic astigmatism";
+    return s1 === 0 || s2 === 0 ? "Simple hyperopic astigmatism" : "Compound hyperopic astigmatism";
   }
   return "Mixed astigmatism";
 }
@@ -242,3 +231,20 @@ export const SPHERE_MAX = 10;
 export const CYL_MIN = -6;
 export const CYL_MAX = 6;
 export const JCC_POWERS = [0.25, 0.5, 0.75, 1] as const;
+
+// Principal defocus magnitudes in the cylinder axis frame, before SVG rotation.
+export function blurAxes(rx: Rx) {
+  return { along: Math.abs(rx.sphere), across: Math.abs(rx.sphere + rx.cylinder), angle: rx.axis };
+}
+
+export function plotRange(...states: ReturnType<typeof sturmOf>[]) {
+  return Math.max(
+    3,
+    Math.ceil(
+      0.5 +
+        Math.max(
+          ...states.flatMap((s) => [Math.abs(s.anterior.power), Math.abs(s.posterior.power)]),
+        ),
+    ),
+  );
+}

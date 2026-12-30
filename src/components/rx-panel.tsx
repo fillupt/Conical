@@ -10,7 +10,7 @@ import {
   padAxis,
   plusMeridian,
 } from "@/lib/optics";
-import { useWorkbench } from "@/lib/store";
+import { compensation, useWorkbench } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 type Which = "patient" | "correction";
@@ -27,10 +27,15 @@ export function RxPanel({ which }: { which: Which }) {
 
   const cylUnused = Math.abs(rx.cylinder) < 0.01;
   const isCorrection = which === "correction";
+  const anchor = useWorkbench((s) => s.anchor);
+  const compensate = useWorkbench((s) => s.compensate);
+  function canChangeCylinder(delta: number) {
+    const next = rx.cylinder + delta;
+    const sphere = rx.sphere + (isCorrection && compensate ? compensation(next - anchor) : 0);
+    return next >= CYL_MIN && next <= CYL_MAX && sphere >= SPHERE_MIN && sphere <= SPHERE_MAX;
+  }
   const jccOverlay =
-    isCorrection && jccMode !== "off"
-      ? { plus: plusMeridian(rx.axis, jccMode, jccFlip) }
-      : null;
+    isCorrection && jccMode !== "off" ? { plus: plusMeridian(rx.axis, jccMode, jccFlip) } : null;
 
   return (
     <section className="rounded-xl bg-surface p-4 shadow-[var(--shadow-border)]">
@@ -67,8 +72,8 @@ export function RxPanel({ which }: { which: Which }) {
           unit="DC"
           negative={rx.cylinder < -0.001}
           onStep={(d) => setCylinder(which, rx.cylinder + d * 0.25)}
-          canDec={rx.cylinder > CYL_MIN}
-          canInc={rx.cylinder < CYL_MAX}
+          canDec={canChangeCylinder(-0.25)}
+          canInc={canChangeCylinder(0.25)}
         />
         <RxSep>×</RxSep>
         <Stepper
@@ -91,14 +96,14 @@ export function RxPanel({ which }: { which: Which }) {
         />
       </div>
       {jccOverlay ? (
-        <p className="mt-2 flex items-center justify-center gap-3 text-xs text-subtle">
+        <p className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-subtle">
           <span className="flex items-center gap-1">
             <span className="inline-block size-2 rounded-full bg-plus" />
-            plus {padAxis(jccOverlay.plus)}°
+            Red · −cyl axis {padAxis(jccOverlay.plus)}°
           </span>
           <span className="flex items-center gap-1">
             <span className="inline-block size-2 rounded-full border border-border bg-[var(--color-minus-mark)]" />
-            minus {padAxis(jccOverlay.plus + 90)}°
+            White · +cyl axis {padAxis(jccOverlay.plus + 90)}°
           </span>
         </p>
       ) : null}
