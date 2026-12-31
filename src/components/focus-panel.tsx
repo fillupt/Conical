@@ -4,17 +4,17 @@ import type { OpticalState } from "@/lib/simulation";
 import { Button } from "./ui/button";
 
 const prompts = [
-  "Observe the clear, relaxed eye. Confirm this starting focus.",
-  "Add +1.00 D to fog the eye. Check that the response stays at zero.",
-  "Remove 0.25 D of fog. Watch the focus approach the retina.",
+  "Inspect the starting chart and confirm focus.",
+  "Fog with +1.00 D. Observe the smallest row.",
+  "Reduce the fog by 0.25 D. Compare letter edges.",
   "Remove another 0.25 D of fog.",
-  "Continue with −0.25 D. Is focus still in front of the retina?",
-  "Try −0.25 D again to reach the first clear focus.",
-  "Best focus with the eye relaxed. Test an extra −0.25 D.",
-  "Still clear, but the eye is working. Return +0.25 D.",
-  "Complete. You found maximum plus for best focus. The extra minus recruited 0.25 D of accommodation without improving focus.",
+  "Try −0.25 D again. Can you read more letters?",
+  "Take one more −0.25 D step.",
+  "Compare the next −0.25 D. Is the chart clearer?",
+  "Return +0.25 D and compare again.",
+  "Complete. Open technical review for the explanation.",
 ];
-export function FocusPanel({ optics: o }: { optics: OpticalState }) {
+export function Fogging() {
   const s = useWorkbench();
   const a = s.accommodation;
   const due = compensation(s.correction.cylinder - s.anchor);
@@ -26,11 +26,70 @@ export function FocusPanel({ optics: o }: { optics: OpticalState }) {
     a.available >= 0.25 &&
     s.jccMode === "off";
   const checkpoint = sequence[Math.max(0, s.step - 1)];
-  const recovery = !ready
-    ? "Reset the case to restore the exercise settings."
-    : s.correction.sphere !== checkpoint
-      ? "Return to " + formatD(checkpoint) + " DS to continue."
-      : null;
+  const recovery = s.preview
+    ? "Choose 2 to continue the exercise."
+    : !ready
+      ? "Restore the starting settings or restart the exercise."
+      : s.correction.sphere !== checkpoint
+        ? "Return to " + formatD(checkpoint) + " DS to continue."
+        : null;
+  return (
+    <section className="panel space-y-3 text-sm">
+      <div>
+        <h3 className="mb-2 text-sm">Fog and defog · sphere</h3>
+        <div className="grid grid-cols-4 gap-2">
+          {[1, 0.5, 0.25, -0.25].map((d) => {
+            const next = s.correction.sphere + d;
+            return (
+              <Button
+                className="px-1 font-mono"
+                disabled={next > SPHERE_MAX || next < SPHERE_MIN}
+                key={d}
+                onClick={() => s.setSphere("correction", next)}
+              >
+                {formatD(d)}
+              </Button>
+            );
+          })}
+        </div>
+      </div>
+      {s.activePreset === "fog" && s.jccMode === "off" && (
+        <div className="space-y-2 border-l-2 border-accent pl-3 text-sm">
+          <p className="text-xs text-accent">Maximum plus · {Math.min(s.step + 1, 8)} / 8</p>
+          <p>{recovery ?? prompts[s.step]}</p>
+          {s.step === 0 && !recovery && (
+            <Button size="sm" variant="primary" onClick={s.confirm}>
+              Confirm clear focus
+            </Button>
+          )}
+          {(recovery || s.step === 8) && (
+            <Button size="sm" onClick={() => s.applyPreset("fog")}>
+              Restart exercise
+            </Button>
+          )}
+        </div>
+      )}
+      <label className="flex gap-2 text-sm">
+        <input
+          className="accent-accent"
+          type="checkbox"
+          checked={s.compensate}
+          onChange={s.toggleCompensation}
+        />
+        Maintain spherical equivalent
+      </label>
+      <p className="text-xs text-muted">
+        {due && !s.compensate
+          ? "Suggested sphere change " + formatD(due) + " D to compensate."
+          : "Compensate every 0.50 D of cylinder with 0.25 D of opposite sphere."}
+      </p>
+    </section>
+  );
+}
+
+export function FocusPanel({ optics: o }: { optics: OpticalState }) {
+  const s = useWorkbench();
+  const a = s.accommodation;
   return (
     <section className="panel space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -51,7 +110,7 @@ export function FocusPanel({ optics: o }: { optics: OpticalState }) {
         </div>
       </div>
       <p className="text-xs text-muted">
-        Ideal distance eye · Automatic response targets the mean focus instantly.
+        Automatic response targets the mean focus instantly. Close review to restore automatic mode.
       </p>
       {(["available", "manual"] as const).map((key) =>
         key === "manual" && a.mode !== "manual" ? null : (
@@ -86,54 +145,6 @@ export function FocusPanel({ optics: o }: { optics: OpticalState }) {
         <p className="text-xs text-muted">Trial lenses alone · JCC excluded</p>
         <p className="mt-1 text-accent">{o.feedback}</p>
       </div>
-      <div>
-        <h3 className="mb-2 text-sm">Fog and defog · sphere</h3>
-        <div className="grid grid-cols-4 gap-2">
-          {[1, 0.5, 0.25, -0.25].map((d) => {
-            const next = s.correction.sphere + d;
-            return (
-              <Button
-                className="px-1 font-mono"
-                disabled={next > SPHERE_MAX || next < SPHERE_MIN}
-                key={d}
-                onClick={() => s.setSphere("correction", next)}
-              >
-                {formatD(d)}
-              </Button>
-            );
-          })}
-        </div>
-      </div>
-      {s.activePreset === "fog" && (
-        <div className="space-y-2 border-l-2 border-accent pl-3 text-sm">
-          <p className="text-xs text-accent">Maximum plus · {Math.min(s.step + 1, 8)} / 8</p>
-          <p>{recovery ?? prompts[s.step]}</p>
-          {s.step === 0 && !recovery && (
-            <Button size="sm" variant="primary" onClick={s.confirm}>
-              Confirm clear focus
-            </Button>
-          )}
-          {(recovery || s.step === 8) && (
-            <Button size="sm" onClick={() => s.applyPreset("fog")}>
-              Restart exercise
-            </Button>
-          )}
-        </div>
-      )}
-      <label className="flex gap-2 text-sm">
-        <input
-          className="accent-accent"
-          type="checkbox"
-          checked={s.compensate}
-          onChange={s.toggleCompensation}
-        />
-        Maintain spherical equivalent
-      </label>
-      <p className="text-xs text-muted">
-        {due && !s.compensate
-          ? "Suggested sphere change " + formatD(due) + " D to compensate."
-          : "Compensate every 0.50 D of cylinder with 0.25 D of opposite sphere."}
-      </p>
     </section>
   );
 }

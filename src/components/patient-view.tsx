@@ -1,156 +1,148 @@
-import { useId, useMemo } from "react";
-import { type Rx, blurAxes, qty } from "@/lib/optics";
+import { useEffect, useMemo, useRef } from "react";
+import type { Rx } from "@/lib/optics";
+import { kernel, shape } from "@/lib/psf";
+import { render, sampling, type Frame, type Job } from "@/lib/retinal-renderer";
+import { width, height, chartScale, targetSource, type Target } from "@/lib/targets";
 
-type PatientViewProps = {
-  residual: Rx;
-};
-
-const DOTS: { x: number; y: number }[] = [
-  { x: 0, y: 0 },
-  { x: 0, y: -34 },
-  { x: 0, y: 34 },
-  { x: 30, y: -17 },
-  { x: 30, y: 17 },
-  { x: -30, y: -17 },
-  { x: -30, y: 17 },
-];
-
-export function PatientView({ residual }: PatientViewProps) {
-  const { along, across, angle: rot } = blurAxes(residual);
-  const k = 28 / Math.max(2, along, across);
-  const rAxis = qty(k * along),
-    rPow = qty(k * across);
-  const blurId = useId();
-  const blur = qty(Math.min(4.5, 0.9 * Math.hypot(rAxis, rPow) * 0.12));
-
+// One active job and a replaceable queue. Never paint a superseded frame.
+function renderer(canvas: HTMLCanvasElement) {
+  let worker: Worker | undefined,
+    busy: Job | undefined,
+    queue: Job[] = [],
+    wanted = "",
+    disposed = false;
+  const cache = new Map<string, ImageData>();
+  function paint(image: ImageData) {
+    canvas.getContext("2d")!.putImageData(image, 0, 0);
+  }
+  function done({ key, pixels }: Frame) {
+    if (disposed) return;
+    const image = new ImageData(new Uint8ClampedArray(pixels), width, height);
+    if (cache.size >= 8) cache.delete(cache.keys().next().value!);
+    cache.set(key, image);
+    if (wanted === key) paint(image);
+    busy = undefined;
+    next();
+  }
+  function next() {
+    if (busy || disposed) return;
+    busy = queue.shift();
+    if (!busy) return;
+    if (worker) worker.postMessage(busy);
+    else
+      requestAnimationFrame(() => {
+        if (!disposed && busy) done(render(busy));
+      });
+  }
+  try {
+    worker = new Worker(new URL("../lib/render.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = (e) => done(e.data);
+    worker.onerror = () => {
+      worker?.terminate();
+      worker = undefined;
+      if (busy) queue.unshift(busy);
+      busy = undefined;
+      next();
+    };
+  } catch {
+    worker = undefined;
+  }
+  return {
+    update(jobs: Job[]) {
+      wanted = jobs[0].key;
+      const cached = cache.get(wanted);
+      if (cached) paint(cached);
+      queue = jobs.filter(
+        (j, i) =>
+          j.key !== busy?.key && !cache.has(j.key) && jobs.findIndex((k) => j.key === k.key) === i,
+      );
+      next();
+    },
+    dispose() {
+      disposed = true;
+      worker?.terminate();
+    },
+  };
+}
+export function PatientView({
+  target,
+  rx,
+  other,
+  pupil,
+}: {
+  target: Target;
+  rx: Rx;
+  other?: Rx | null;
+  pupil: number;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const engine = useRef<ReturnType<typeof renderer> | null>(null);
+  const chart = useMemo(() => targetSource(target), [target]);
+  useEffect(() => {
+    const instance = renderer(canvas.current!);
+    engine.current = instance;
+    return () => instance.dispose();
+  }, []);
+  useEffect(() => {
+    const jobs = (other ? [rx, other] : [rx]).map((r) => {
+      const psf = shape(r, pupil, chart.ppm);
+      return { key: JSON.stringify([target, psf]), source: chart.source, shape: psf };
+    });
+    engine.current?.update(jobs);
+  }, [chart, target, rx, other, pupil]);
   return (
-    <section className="rounded-xl bg-surface p-4 shadow-[var(--shadow-border)] sm:p-5">
-      <header className="mb-3">
-        <h2 className="font-serif text-lg tracking-tight">Retinal image</h2>
-        <p className="text-xs text-muted">
-          Schematic blur of one point, a dot target and a fan. Scale adjusts above 2 D.
-        </p>
-      </header>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <svg
-          viewBox="0 0 200 200"
-          className="w-full rounded-lg bg-bg"
-          role="img"
-          aria-label="Single point retinal cross-section"
-        >
-          <text x="100" y="18" textAnchor="middle" fontSize="10" fill="currentColor">
-            Retinal cross-section
+    <div className="chart">
+      <canvas
+        ref={canvas}
+        width={width}
+        height={height}
+        role="img"
+        aria-label={"Simulated retinal image · " + target.type}
+      />
+      <svg viewBox="0 0 720 480" aria-hidden>
+        {chart.labels.map((l) => (
+          <text key={l.text} x={l.x} y={l.y} textAnchor="middle" fontSize="14" fill="#475569">
+            {l.text}
           </text>
-          <path d="M20 100H180M100 20V180" stroke="var(--color-border)" />
-          <ellipse
-            cx="100"
-            cy="100"
-            rx={2 + rAxis * 2.5}
-            ry={2 + rPow * 2.5}
-            transform={"rotate(" + -rot + " 100 100)"}
-            fill="var(--color-accent)"
-          />
-        </svg>
-        <svg
-          viewBox="0 0 200 200"
-          className="w-full rounded-lg bg-bg"
-          role="img"
-          aria-label="Simulated retinal blur of a dot target"
-        >
-          <defs>
-            <filter id={blurId}>
-              <feGaussianBlur stdDeviation={blur} />
-            </filter>
-          </defs>
-          {DOTS.map((d, i) => (
-            <ellipse
-              key={i}
-              cx={qty(100 + d.x)}
-              cy={qty(100 + d.y)}
-              rx={qty(3.2 + rAxis)}
-              ry={qty(3.2 + rPow)}
-              transform={`rotate(${qty(-rot, 1)} ${qty(100 + d.x)} ${qty(100 + d.y)})`}
-              fill="var(--color-fg)"
-              fillOpacity="0.92"
-              filter={`url(#${blurId})`}
-            />
-          ))}
-        </svg>
-        <ClockDial residual={residual} />
-      </div>
-      <p className="mt-3 font-mono text-xs tabular-nums text-muted">
-        Principal defocus magnitudes {along.toFixed(2)} × {across.toFixed(2)} D
-      </p>
-    </section>
+        ))}
+      </svg>
+    </div>
   );
 }
+export function PointSpread({ rx, pupil, target }: { rx: Rx; pupil: number; target: Target }) {
+  const ref = useRef<HTMLCanvasElement>(null);
 
-function ClockDial({ residual }: { residual: Rx }) {
-  const spokes = useMemo(() => {
-    return Array.from({ length: 13 }, (_, i) => {
-      const line = i * 15;
-      const meridian = line + 90;
-      const { along, across } = blurAxes(residual);
-      const t = ((meridian - residual.axis) * Math.PI) / 180;
-      const defocus = Math.hypot(along * Math.cos(t), across * Math.sin(t));
-      const sharp = Math.max(0.12, 1 - defocus / 2.2);
-      return { line, defocus, sharp };
-    });
-  }, [residual]);
-
+  const scale = chartScale(target);
+  useEffect(() => {
+    const { scaled: psf } = sampling(shape(rx, pupil, scale), width, height);
+    const ctx = ref.current!.getContext("2d")!;
+    const runs = kernel(psf);
+    const zoom = 110 / Math.max(6, psf.a, psf.b);
+    const peak = runs.reduce((m, r) => Math.max(m, r.weight), 0);
+    ctx.clearRect(0, 0, 256, 256);
+    for (const { x, end, y, weight } of runs) {
+      ctx.fillStyle = "rgba(160,228,213," + weight / peak + ")";
+      ctx.fillRect(
+        Math.floor(128 + (x - 0.5) * zoom),
+        Math.floor(128 + (y - 0.5) * zoom),
+        Math.ceil((end - x + 1) * zoom),
+        Math.ceil(zoom),
+      );
+    }
+  }, [rx, pupil, scale]);
   return (
-    <svg
-      viewBox="0 0 200 200"
-      className="w-full rounded-lg bg-bg"
-      role="img"
-      aria-label="Astigmatic fan chart"
-    >
-      <text
-        x="100"
-        y="146"
-        textAnchor="middle"
-        fontSize="10"
-        fill="var(--color-subtle)"
-        fontFamily="var(--font-sans)"
-      >
-        Fan chart
-      </text>
-      {spokes.map((s) => {
-        const rad = (s.line * Math.PI) / 180;
-        const x2 = 100 + 78 * Math.cos(rad);
-        const y2 = 100 - 78 * Math.sin(rad);
-        const x1 = 100 + 10 * Math.cos(rad);
-        const y1 = 100 - 10 * Math.sin(rad);
-        return (
-          <line
-            key={s.line}
-            x1={qty(x1)}
-            y1={qty(y1)}
-            x2={qty(x2)}
-            y2={qty(y2)}
-            stroke="var(--color-fg)"
-            strokeWidth={qty(1.2 + 2.4 * s.sharp)}
-            strokeOpacity={qty(0.25 + 0.75 * s.sharp)}
-            strokeLinecap="round"
-          />
-        );
-      })}
-      {[180, 0, 30, 60, 90, 120, 150].map((d) => {
-        const rad = (d * Math.PI) / 180;
-        return (
-          <text
-            key={d}
-            x={qty(100 + 90 * Math.cos(rad))}
-            y={qty(100 - 90 * Math.sin(rad) + 3)}
-            textAnchor="middle"
-            fontSize="8"
-            fontFamily="var(--font-mono)"
-            fill="var(--color-subtle)"
-          >
-            {d === 0 ? 180 : d}
-          </text>
-        );
-      })}
-    </svg>
+    <div className="flex flex-wrap items-center gap-4">
+      <canvas
+        className="size-32 rounded-lg bg-bg"
+        width="256"
+        height="256"
+        ref={ref}
+        aria-label="Point spread function"
+      />
+      <div>
+        <h2>Point spread function</h2>
+        <p className="text-sm text-muted">Enlarged kernel · fitted to frame</p>
+      </div>
+    </div>
   );
 }

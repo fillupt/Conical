@@ -18,12 +18,30 @@ export type Preset = {
   name: string;
   hint: string;
   available?: number;
+  left?: Rx;
   patient: Rx;
   correction: Rx;
 };
 
-const ds = (sphere: number) => ({ sphere, cylinder: 0, axis: 180 });
+const ds = (sphere: number, cylinder = 0, axis = 180) => ({ sphere, cylinder, axis });
 export const PRESETS: Preset[] = [
+  {
+    id: "unknown",
+    name: "Unknown A",
+    hint: "Compare the eyes independently.",
+    patient: ds(-1.5, -0.75, 170),
+    left: ds(1.25, -0.5, 35),
+    correction: ds(0),
+  },
+  {
+    id: "unknown-b",
+    name: "Unknown B",
+    hint: "Compare maximum plus between eyes.",
+    patient: ds(1.75),
+    left: ds(-0.75, -1, 90),
+    correction: ds(0),
+    available: 0.5,
+  },
   {
     id: "fog",
     name: "Fog and defog",
@@ -120,9 +138,27 @@ export const PRESETS: Preset[] = [
 
 type Fields = "patient" | "correction";
 
-type WorkbenchState = {
+export type Eye = "R" | "L";
+type EyeState = {
   patient: Rx;
   correction: Rx;
+  reference: Rx | null;
+  anchor: number;
+  step: number;
+  compensate: boolean;
+};
+
+type WorkbenchState = EyeState & {
+  eye: Eye;
+  other: EyeState;
+  pupil: number;
+  preview: boolean;
+  selectEye: (eye: Eye) => void;
+  setPupil: (mm: number) => void;
+  save: (clear?: boolean) => void;
+  present: (face: 0 | 1) => void;
+  compare: () => void;
+
   jccMode: JccMode;
   jccPower: number;
   jccFlip: 0 | 1;
@@ -130,10 +166,8 @@ type WorkbenchState = {
   activePreset: string;
   accommodation: Accommodation;
   configure: (patch: Partial<Accommodation>) => void;
-  compensate: boolean;
-  anchor: number;
+
   toggleCompensation: () => void;
-  step: number;
   confirm: () => void;
   setSphere: (which: Fields, next: number) => void;
   setCylinder: (which: Fields, next: number) => void;
@@ -163,6 +197,18 @@ function caseState(id: string) {
   const jccMode: JccMode =
     p.id === "axis-off" ? "axis" : p.id === "power-off" || p.id === "refine" ? "power" : "off";
   return {
+    eye: "R" as Eye,
+    other: {
+      patient: boundRx(p.left ?? p.patient),
+      correction: boundRx(p.correction),
+      reference: null,
+      anchor: p.correction.cylinder,
+      step: 0,
+      compensate: false,
+    },
+    reference: null,
+    preview: false,
+    pupil: 4,
     patient: boundRx(p.patient),
     correction: boundRx(p.correction),
     activePreset: p.id,
@@ -182,11 +228,35 @@ export function compensation(delta: number) {
 export const useWorkbench = create<WorkbenchState>((set, get) => ({
   ...caseState("fog"),
   showGuide: false,
+  selectEye: (eye) => {
+    const { eye: current, patient, correction, reference, anchor, step, compensate, other } = get();
+    if (current !== eye)
+      set({
+        ...other,
+        eye,
+        other: { patient, correction, reference, anchor, step, compensate },
+        preview: false,
+        jccMode: "off",
+        jccFlip: 0,
+      });
+  },
+  setPupil: (mm) => set({ pupil: clamp(Math.round(mm * 2) / 2, 2, 7) }),
+  save: (clear) => set({ reference: clear ? null : { ...get().correction }, preview: false }),
+  present: (face) =>
+    get().jccMode === "off"
+      ? set({ preview: !!get().reference && face === 0 })
+      : set({ jccFlip: face }),
+  compare: () => {
+    const s = get();
+    s.present(s.jccMode === "off" ? (s.preview ? 1 : 0) : s.jccFlip ? 0 : 1);
+  },
   configure: (patch) => {
     const a = { ...get().accommodation, ...patch };
     a.available = clamp(snapQuarter(a.available), 0, 12);
     a.manual = clamp(snapQuarter(a.manual), 0, a.available);
-    set({ accommodation: a, step: 0 });
+    if (a.available !== get().accommodation.available)
+      set({ accommodation: a, step: 0, other: { ...get().other, step: 0 } });
+    else set({ accommodation: a });
   },
   confirm: () => {
     const s = get();
@@ -213,11 +283,13 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
     const i = s.step;
     const expectedResponse = i === 6 ? 0.25 : 0;
     const reached =
+      s.accommodation.mode === "automatic" &&
       i > 0 &&
       rx.sphere === sequence[i] &&
       s.correction.sphere === sequence[i - 1] &&
       result.response === expectedResponse;
     set({
+      preview: false,
       correction: rx,
       anchor: rx.cylinder,
       step: reached ? i + 1 : i === sequence.length ? 0 : i,
@@ -233,16 +305,21 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
     const adjust = s.compensate ? compensation(change) : 0;
     if (rx.sphere + adjust > SPHERE_MAX || rx.sphere + adjust < SPHERE_MIN) return;
     rx.sphere += adjust;
-    set({ correction: rx, step: 0, anchor: s.anchor - 2 * adjust });
+    set({ preview: false, correction: rx, step: 0, anchor: s.anchor - 2 * adjust });
   },
-  setAxis: (which, axis) => set({ [which]: boundRx({ ...get()[which], axis }) }),
-  setJccMode: (jccMode) => set({ jccMode, jccFlip: 0, step: 0 }),
+  setAxis: (which, axis) => set({ preview: false, [which]: boundRx({ ...get()[which], axis }) }),
+  setJccMode: (jccMode) => set({ preview: false, jccMode, jccFlip: 0, step: 0 }),
   setJccPower: (jccPower) => set({ jccPower }),
   flipJcc: () => set({ jccFlip: get().jccFlip === 0 ? 1 : 0 }),
   setJccFlip: (jccFlip) => set({ jccFlip }),
   setShowGuide: (showGuide) => set({ showGuide }),
   applyPreset: (id) => set(caseState(id)),
   matchPatient: () =>
-    set({ correction: { ...get().patient }, anchor: get().patient.cylinder, step: 0 }),
-  zeroCorrection: () => set({ correction: ds(0), anchor: 0, step: 0 }),
+    set({
+      preview: false,
+      correction: { ...get().patient },
+      anchor: get().patient.cylinder,
+      step: 0,
+    }),
+  zeroCorrection: () => set({ preview: false, correction: ds(0), anchor: 0, step: 0 }),
 }));

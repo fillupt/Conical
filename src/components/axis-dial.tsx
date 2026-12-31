@@ -108,7 +108,7 @@ export function AxisDial({ axis, onChange, disabled, jcc }: AxisDialProps) {
         ref={svgRef}
         viewBox="0 0 160 160"
         className={cn(
-          "size-32 touch-none select-none text-fg sm:size-36",
+          "size-28 touch-none select-none text-fg",
           disabled ? "pointer-events-none" : "cursor-crosshair",
         )}
         role="slider"
@@ -183,17 +183,29 @@ export function AxisDial({ axis, onChange, disabled, jcc }: AxisDialProps) {
               strokeWidth="2"
               strokeLinecap="round"
             />
-            <circle cx={jccLines.mx} cy={jccLines.my} r="5" fill="var(--color-minus-mark)" stroke="var(--color-border)" strokeWidth="1" />
-            <circle cx={jccLines.mx2} cy={jccLines.my2} r="5" fill="var(--color-minus-mark)" stroke="var(--color-border)" strokeWidth="1" />
+            <circle
+              cx={jccLines.mx}
+              cy={jccLines.my}
+              r="5"
+              fill="var(--color-minus-mark)"
+              stroke="var(--color-border)"
+              strokeWidth="1"
+            />
+            <circle
+              cx={jccLines.mx2}
+              cy={jccLines.my2}
+              r="5"
+              fill="var(--color-minus-mark)"
+              stroke="var(--color-border)"
+              strokeWidth="1"
+            />
             <circle cx={jccLines.px} cy={jccLines.py} r="5" fill="var(--color-plus)" />
             <circle cx={jccLines.px2} cy={jccLines.py2} r="5" fill="var(--color-plus)" />
           </g>
         ) : null}
         <circle cx={cx} cy={cy} r="3" fill="var(--color-fg)" />
       </svg>
-      <p className="font-mono text-sm tabular-nums text-muted">
-        axis {padAxis(axis)}°
-      </p>
+      <p className="font-mono text-sm tabular-nums text-muted">axis {padAxis(axis)}°</p>
     </div>
   );
 }

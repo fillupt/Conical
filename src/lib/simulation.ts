@@ -25,7 +25,7 @@ export function simulate({
     const lens = jccRx(correction.axis, jccMode, jccPower, face);
     const withoutResponse = residualRx(patient, correction, lens);
     const rx = { ...withoutResponse, sphere: withoutResponse.sphere - focus.response };
-    return { rx, sturm: sturmOf(rx), ghost: sturmOf(withoutResponse) };
+    return { rx, withoutResponse, sturm: sturmOf(rx), ghost: sturmOf(withoutResponse) };
   }
   const faces = [present(0), present(1)];
   return {
@@ -39,3 +39,13 @@ export function simulate({
   };
 }
 export type OpticalState = ReturnType<typeof simulate>;
+
+export function presentations(s: Input & { reference: Rx | null; preview: boolean }) {
+  const live = simulate(s);
+  if (s.jccMode !== "off") return { active: live, other: live.alternate };
+  if (!s.reference) return { active: live, other: null };
+  const saved = simulate({ ...s, correction: s.reference });
+  return s.preview
+    ? { active: saved, other: live.presented.rx }
+    : { active: live, other: saved.presented.rx };
+}

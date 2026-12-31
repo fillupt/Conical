@@ -20,7 +20,7 @@ export function RxPanel({ which }: { which: Which }) {
   const setSphere = useWorkbench((s) => s.setSphere);
   const setCylinder = useWorkbench((s) => s.setCylinder);
   const setAxis = useWorkbench((s) => s.setAxis);
-  const matchPatient = useWorkbench((s) => s.matchPatient);
+
   const zeroCorrection = useWorkbench((s) => s.zeroCorrection);
   const jccMode = useWorkbench((s) => s.jccMode);
   const jccFlip = useWorkbench((s) => s.jccFlip);
@@ -47,9 +47,6 @@ export function RxPanel({ which }: { which: Which }) {
           <div className="flex gap-1">
             <Button size="sm" variant="ghost" onClick={zeroCorrection}>
               Plano
-            </Button>
-            <Button size="sm" variant="ghost" onClick={matchPatient}>
-              Match patient
             </Button>
           </div>
         ) : null}
