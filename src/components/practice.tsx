@@ -18,34 +18,34 @@ function Interview() {
   const comparing = e.reference || s.jccMode !== "off";
   return (
     <section className="panel space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-40 flex-1" aria-live="polite">
-          <p className="text-xs uppercase tracking-widest text-accent">Patient · {s.eye}</p>
-          <p className="mt-1 font-serif text-lg">
-            {s.answer
-              ? "“" + s.answer.message + "”"
-              : !comparing
-                ? "Choose two lenses to compare."
-                : s.seen === 3
-                  ? "Ready to compare."
-                  : s.seen === 0
-                    ? "Show 1 and 2."
-                    : "Show presentation " + (s.seen === 1 ? "2." : "1.")}
-          </p>
+      {comparing && (
+        <div className="flex flex-wrap items-center justify-between gap-2" aria-live="polite">
+          {s.answer ? (
+            <>
+              <p className="min-w-36 flex-1 font-serif text-lg">“{s.answer.message}”</p>
+              <Button size="sm" onClick={() => send({ type: "repeat" })}>
+                Repeat
+              </Button>
+            </>
+          ) : (
+            <>
+              {s.seen !== 3 && (
+                <span className="text-sm text-muted">
+                  {s.seen === 0 ? "Show 1 and 2" : s.seen === 1 ? "Show 2" : "Show 1"}
+                </span>
+              )}
+              <Button
+                className="flex-1"
+                variant="primary"
+                disabled={s.seen !== 3}
+                onClick={() => send({ type: "ask" })}
+              >
+                Ask patient
+              </Button>
+            </>
+          )}
         </div>
-        <Button
-          variant="primary"
-          disabled={!comparing || s.seen !== 3 || !!s.answer}
-          onClick={() => send({ type: "ask" })}
-        >
-          Ask patient
-        </Button>
-        {s.answer && (
-          <Button size="sm" onClick={() => send({ type: "repeat" })}>
-            Repeat comparison
-          </Button>
-        )}
-      </div>
+      )}
       {e.reference ? (
         <div className="grid grid-cols-2 gap-2">
           {([0, 1] as const).map((face) => (
@@ -62,7 +62,7 @@ function Interview() {
           ))}
         </div>
       ) : !comparing ? (
-        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           <span>Compare sphere</span>
           {[0.5, 0.25, -0.25, -0.5].map((delta) => (
             <Button
@@ -82,12 +82,7 @@ function Interview() {
             Save 1 &amp; edit 2
           </Button>
         </div>
-      ) : (
-        <p className="text-xs text-muted">
-          Compare JCC faces, adjust the trial lenses and repeat. Remove the JCC for a sphere
-          comparison.
-        </p>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -122,11 +117,6 @@ function RecordCard() {
           </p>
         ))}
       </div>
-      <p className="text-sm text-muted">
-        Refine each eye independently. Show both lenses and ask which is clearer. Switch between
-        examiner and patient views at any time. Your endpoint and technique will be reviewed after
-        submission.
-      </p>
       <Button variant="primary" onClick={() => start(record)}>
         Begin refraction
       </Button>
@@ -137,7 +127,7 @@ function Checklist({ eye }: { eye: Eye }) {
   const [done, set] = useState<Record<string, boolean>>({});
   return (
     <details className="panel">
-      <summary>Optional checklist · {eye}</summary>
+      <summary>Checklist · {eye}</summary>
       {[
         "Review objective refraction",
         "Check starting lenses",
@@ -174,7 +164,7 @@ export function Practice() {
     <PracticeContext.Provider value={practiceControls(s, send)}>
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto text-sm text-muted">
-          Case {s.record.id} · {s.record.age} years · {s.record.complaint}
+          Case {s.record.id} · Age {s.record.age}
         </div>
         {eyes.map((e) => (
           <Button
@@ -193,12 +183,13 @@ export function Practice() {
           <Button
             size="sm"
             className="capitalize"
+            aria-label={view + " view"}
             key={view}
             variant={s.view === view ? "primary" : "subtle"}
             aria-pressed={s.view === view}
             onClick={() => send({ type: "view", view })}
           >
-            {view} view
+            {view}
           </Button>
         ))}
       </div>
@@ -225,11 +216,7 @@ export function Practice() {
             </Button>
           </div>
           <RxPanel which="correction" />
-          {eye.reference ? (
-            <p className="panel text-sm">Keep 1 or 2 to resume JCC testing or finish this eye.</p>
-          ) : (
-            <JccPanel />
-          )}
+          {!eye.reference && <JccPanel />}
           <Fogging />
         </aside>
       </div>

@@ -218,27 +218,28 @@ export function Report() {
               </p>
               <p className="text-xs text-muted">
                 MSE {r.sphere} / 30 · Cylinder {r.cylinder} / 30 ·{" "}
-                {r.assisted ? "Compensation assistance used" : "Manual compensation"}
+                {r.assisted ? "Auto compensation" : "Manual compensation"}
               </p>
               <ul className="space-y-1 text-sm">
-                {r.criteria.map((c) => (
-                  <li
-                    className={c.skip ? "text-muted" : c.met ? "text-accent" : "text-amber-100"}
-                    key={c.label}
-                  >
-                    {c.skip ? "N/A" : c.met ? "✓" : "Missed"} · {c.label}{" "}
-                    {!c.skip && "(" + c.weight + ")"}
-                  </li>
-                ))}
+                {r.criteria
+                  .filter((c) => !c.skip)
+                  .map((c) => (
+                    <li className={c.met ? "text-accent" : "text-amber-100"} key={c.label}>
+                      {c.met ? "✓" : "Missed"} · {c.label} ({c.weight})
+                    </li>
+                  ))}
               </ul>
             </section>
           );
         })}
       </div>
-      <p className="text-xs text-muted">
-        Illustrative teaching rubric. Applicable technique points are rescaled to 40. The case score
-        averages both eyes.
-      </p>
+      <details className="panel">
+        <summary>Scoring</summary>
+        <p className="text-sm text-muted">
+          The case score averages both eyes. Applicable technique points scale to 40. A relaxed MSE
+          of +0.50 D or more flags the endpoint for review.
+        </p>
+      </details>
       <History />
     </>
   );

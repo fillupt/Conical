@@ -5,15 +5,15 @@ import { Button } from "./ui/button";
 
 import { useControls } from "@/lib/controls";
 const prompts = [
-  "Inspect the starting chart and confirm focus.",
-  "Fog with +1.00 D. Observe the smallest row.",
-  "Reduce the fog by 0.25 D. Compare letter edges.",
-  "Remove another 0.25 D of fog.",
-  "Try −0.25 D again. Can you read more letters?",
-  "Take one more −0.25 D step.",
-  "Compare the next −0.25 D. Is the chart clearer?",
-  "Return +0.25 D and compare again.",
-  "Complete. Open technical review for the explanation.",
+  "",
+  "Fog +1.00 D",
+  "Defog −0.25 D",
+  "Defog −0.25 D",
+  "Defog −0.25 D",
+  "Defog −0.25 D",
+  "Try −0.25 D. Clearer?",
+  "Compare +0.25 D",
+  "Complete.",
 ];
 export function Fogging() {
   const s = useControls();
@@ -28,16 +28,16 @@ export function Fogging() {
     s.jccMode === "off";
   const checkpoint = sequence[Math.max(0, (s.practice ? 0 : s.step) - 1)];
   const recovery = s.preview
-    ? "Choose 2 to continue the exercise."
+    ? "Choose 2 to continue."
     : !ready
-      ? "Restore the starting settings or restart the exercise."
+      ? "Settings changed."
       : s.correction.sphere !== checkpoint
         ? "Return to " + formatD(checkpoint) + " DS to continue."
         : null;
   return (
     <section className="panel space-y-3 text-sm">
       <div>
-        <h3 className="mb-2 text-sm">Fog and defog · sphere</h3>
+        <h3 className="mb-2 text-sm">Fogging</h3>
         <div className="grid grid-cols-4 gap-2">
           {[1, 0.5, 0.25, -0.25].map((d) => {
             const next = s.correction.sphere + d;
@@ -57,7 +57,7 @@ export function Fogging() {
       {!s.practice && s.activePreset === "fog" && s.jccMode === "off" && (
         <div className="space-y-2 border-l-2 border-accent pl-3 text-sm">
           <p className="text-xs text-accent">Maximum plus · {Math.min(s.step + 1, 8)} / 8</p>
-          <p>{recovery ?? prompts[s.step]}</p>
+          {(recovery || s.step > 0) && <p role="status">{recovery ?? prompts[s.step]}</p>}
           {s.step === 0 && !recovery && (
             <Button size="sm" variant="primary" onClick={s.confirm}>
               Confirm clear focus
@@ -65,7 +65,7 @@ export function Fogging() {
           )}
           {(recovery || s.step === 8) && (
             <Button size="sm" onClick={() => s.applyPreset("fog")}>
-              Restart exercise
+              Restart
             </Button>
           )}
         </div>
@@ -79,12 +79,8 @@ export function Fogging() {
         />
         Maintain spherical equivalent
       </label>
-      {!s.practice && (
-        <p className="text-xs text-muted">
-          {due && !s.compensate
-            ? "Suggested sphere change " + formatD(due) + " D to compensate."
-            : "Compensate every 0.50 D of cylinder with 0.25 D of opposite sphere."}
-        </p>
+      {!s.practice && due !== 0 && !s.compensate && (
+        <p className="text-xs text-accent">Sphere adjustment {formatD(due)} D</p>
       )}
     </section>
   );
@@ -112,9 +108,7 @@ export function FocusPanel({ optics: o }: { optics: OpticalState }) {
           ))}
         </div>
       </div>
-      <p className="text-xs text-muted">
-        Automatic response targets the mean focus instantly. Close review to restore automatic mode.
-      </p>
+      <p className="text-xs text-muted">Closing review restores automatic mode.</p>
       {(["available", "manual"] as const).map((key) =>
         key === "manual" && a.mode !== "manual" ? null : (
           <label key={key} className="flex items-center gap-3 text-sm">

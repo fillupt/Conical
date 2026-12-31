@@ -1,5 +1,5 @@
 import { AxisDial } from "@/components/axis-dial";
-import { RxSep, RxText, Stepper } from "@/components/stepper";
+import { RxSep, Stepper } from "@/components/stepper";
 import { Button } from "@/components/ui/button";
 import {
   CYL_MAX,
@@ -35,7 +35,11 @@ export function RxPanel({ which }: { which: Which }) {
     <section className="rounded-xl bg-surface p-4 shadow-[var(--shadow-border)]">
       <header className="mb-3 flex items-center justify-between gap-2">
         <h2 className="font-serif text-lg tracking-tight">
-          {which === "patient" ? "Patient refractive error" : "Current lenses"}
+          {which === "patient"
+            ? "Patient Rx"
+            : s.practice && s.reference
+              ? "Lens 2"
+              : "Trial lenses"}
         </h2>
         {isCorrection ? (
           <div className="flex gap-1">
@@ -74,9 +78,6 @@ export function RxPanel({ which }: { which: Which }) {
           onStep={(d) => setAxis(which, rx.axis + d)}
         />
       </div>
-      <p className="mt-2 text-center text-xs text-muted">
-        <RxText {...rx} />
-      </p>
 
       <div className={cn("mt-3", cylUnused && "opacity-70")}>
         <AxisDial
@@ -106,11 +107,11 @@ export function RxPanel({ which }: { which: Which }) {
         <p className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-subtle">
           <span className="flex items-center gap-1">
             <span className="inline-block size-2 rounded-full bg-plus" />
-            Red · −cyl axis {padAxis(jccOverlay.plus)}°
+            −cyl {padAxis(jccOverlay.plus)}°
           </span>
           <span className="flex items-center gap-1">
             <span className="inline-block size-2 rounded-full border border-border bg-[var(--color-minus-mark)]" />
-            White · +cyl axis {padAxis(jccOverlay.plus + 90)}°
+            +cyl {padAxis(jccOverlay.plus + 90)}°
           </span>
         </p>
       ) : null}

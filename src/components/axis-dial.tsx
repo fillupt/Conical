@@ -1,5 +1,5 @@
 import { useCallback, useRef, type PointerEvent as ReactPointerEvent } from "react";
-import { normalizeAxis, padAxis, snapAxis } from "@/lib/optics";
+import { normalizeAxis, snapAxis } from "@/lib/optics";
 import { cn } from "@/lib/utils";
 
 type AxisDialProps = {
@@ -205,7 +205,6 @@ export function AxisDial({ axis, onChange, disabled, jcc }: AxisDialProps) {
         ) : null}
         <circle cx={cx} cy={cy} r="3" fill="var(--color-fg)" />
       </svg>
-      <p className="font-mono text-sm tabular-nums text-muted">axis {padAxis(axis)}°</p>
     </div>
   );
 }

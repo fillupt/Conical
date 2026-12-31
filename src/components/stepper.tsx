@@ -1,7 +1,7 @@
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useRef, type MouseEvent, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { formatD, padAxis, type Rx } from "@/lib/optics";
+
 import { cn } from "@/lib/utils";
 
 type StepperProps = {
@@ -115,18 +115,6 @@ export function RxSep({ children }: { children: string }) {
   return (
     <span className="self-center font-mono text-lg text-subtle" aria-hidden="true">
       {children}
-    </span>
-  );
-}
-
-export function RxText({ sphere, cylinder, axis, className }: Rx & { className?: string }) {
-  return (
-    <span className={cn("font-mono tabular-nums", className)}>
-      <span className={sphere < -0.001 ? "text-plus" : undefined}>{formatD(sphere)}</span>
-      <span className="text-subtle"> DS / </span>
-      <span className={cylinder < -0.001 ? "text-plus" : undefined}>{formatD(cylinder)}</span>
-      <span className="text-subtle"> DC × </span>
-      {padAxis(axis)}
     </span>
   );
 }

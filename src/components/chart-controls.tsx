@@ -75,22 +75,29 @@ export function ChartControls({
       other={examiner ? null : other}
     />
   );
-  const comparison = (
+  const comparison = enabled && (
     <div className="flex flex-wrap items-center justify-center gap-2 py-2">
       {([0, 1] as const).map((n) => (
         <Button
           key={n}
           className={n ? "order-3" : "order-1"}
-          disabled={!enabled}
+
           size="sm"
-          variant={enabled && n === face ? "primary" : "subtle"}
-          aria-pressed={enabled && face === n}
+          variant={n === face ? "primary" : "subtle"}
+          aria-pressed={face === n}
+          aria-keyshortcuts={String(n + 1)}
           onClick={() => s.present(n)}
         >
           {n + 1}
         </Button>
       ))}
-      <Button className="order-2" size="sm" disabled={!enabled} onClick={s.compare}>
+      <Button
+        className="order-2"
+        size="sm"
+        title="Switch lenses (Space)"
+        aria-keyshortcuts="Space"
+        onClick={s.compare}
+      >
         {jcc ? "Flip JCC" : "Compare"}
       </Button>
     </div>
@@ -101,9 +108,11 @@ export function ChartControls({
         <Eye size={16} />
         {s.eye === "R" ? "Right" : "Left"} eye
       </span>
-      <span className="text-xs text-muted">
-        {jcc ? "JCC " + (face + 1) : s.preview ? "Reference" : "Trial lenses"}
-      </span>
+      {enabled && (
+        <span className="text-xs text-muted">
+          {jcc ? "JCC " + (face + 1) : formatRx(active.correction)}
+        </span>
+      )}
       <Button
         size="iconSm"
         variant="ghost"
@@ -118,12 +127,10 @@ export function ChartControls({
     <>
       <section className="view min-w-0 rounded-xl bg-surface">
         {s.accommodation.mode !== "automatic" && (
-          <p className="px-3 pt-2 text-sm text-accent">
-            Review override active · close technical review to resume practice
-          </p>
+          <p className="px-3 pt-2 text-sm text-accent">Accommodation {s.accommodation.mode}</p>
         )}
         {title}
-        <div className="stage">{image}</div>
+        <div className="stage overflow-hidden rounded-b-xl">{image}</div>
         {comparison}
       </section>
       {interaction}
@@ -172,7 +179,10 @@ export function ChartControls({
                     >
                       −
                     </Button>
-                    <span className="text-xs">
+                    <span
+                      className="text-xs"
+                      title={`LogMAR · metric equivalent · ${(chartScale(t) / 4).toFixed(2)}× display scale`}
+                    >
                       {multi ? "Last row" : "Size"} {label(t.level)}
                     </span>
                     <Button
@@ -232,13 +242,6 @@ export function ChartControls({
             )}
           </div>
         )}
-        <p className="text-xs text-muted">
-          Teaching simulation ·{" "}
-          {t.type === "letters" || t.type === "landolt"
-            ? "LogMAR · metric equivalent · " + (chartScale(t) / 4).toFixed(2) + "× display scale."
-            : ""}{" "}
-          Use 1, 2 or Space to compare.
-        </p>
       </div>
       <dialog
         ref={dialog}
@@ -248,7 +251,7 @@ export function ChartControls({
         {large && (
           <>
             {title}
-            <div className="stage">{image}</div>
+            <div className="stage overflow-hidden rounded-b-xl">{image}</div>
             {comparison}
           </>
         )}

@@ -30,7 +30,7 @@ function Configuration() {
     <details className="panel">
       <summary>Patient configuration</summary>
       <label className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        Load teaching case
+        Case
         <select
           className="max-w-full"
           value={s.activePreset}
@@ -88,10 +88,8 @@ function Configuration() {
               onChange={(e) => s.configure({ available: +e.target.value })}
             />
           </label>
-          <p className="text-sm text-muted">
-            Edit the selected eye only. The other eye is occluded. Profiles are illustrative.
-          </p>
-          <Button onClick={s.matchPatient}>Match trial to patient</Button>
+          <p className="text-sm text-muted">Fellow eye occluded.</p>
+          <Button onClick={s.matchPatient}>Match Rx</Button>
         </div>
       </div>
     </details>
