@@ -194,3 +194,130 @@ html:has(.rotate[open]) {
     transition: none !important;
   }
 }
+/* Fit the controls within the visible browser area while preserving pinch zoom. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+@media (orientation: landscape) and (max-height: 640px) {
+  .scope-desk {
+    font-size: clamp(11px, 1.45vw, 14px);
+    padding-inline: 1vw;
+  }
+  .scope-desk header {
+    height: 44px;
+    gap: 0.45em;
+  }
+  .scope-desk button {
+    min-height: 32px;
+    padding-inline: 0.55em;
+  }
+  .scope-desk .reading {
+    min-height: 2.3em;
+  }
+  .console {
+    padding: 4px;
+    gap: 4px;
+  }
+  .device {
+    height: calc(100dvh - 44px - 7em - 20px);
+    max-height: none;
+    min-height: 160px;
+    margin: 4px auto;
+  }
+  .scope-desk output {
+    min-height: 1.7em;
+    line-height: 1.7;
+  }
+}
+@media (max-width: 760px) {
+  .scope-desk h1,
+  .scope-desk button svg:not(:only-child) {
+    display: none;
+  }
+  .scope-desk header {
+    white-space: nowrap;
+  }
+  .scope-desk .reading {
+    font-size: clamp(9px, 1.65vw, 12px);
+    padding-inline: 2px;
+  }
+  .reading span span {
+    min-width: 5.15ch;
+  }
+  .scope-desk header button,
+  .console button {
+    gap: 2px;
+    padding-inline: 0.35em;
+  }
+}
+.scope-desk dialog {
+  max-height: 95dvh;
+  max-width: 96vw;
+  padding: 1em;
+}
+.scope-desk form {
+  gap: 0.7em;
+  width: min(510px, 85vw);
+}
+.scope-desk form label {
+  font-size: 14px;
+  min-width: 0;
+  color: #bccad4;
+}
+.scope-desk form :is(input, select) {
+  min-height: 2.3em;
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  padding: 0 0.5em;
+}
+.scope-desk form footer {
+  justify-content: flex-end;
+}
+.scope-desk form fieldset {
+  display: grid;
+  grid-template-columns: auto repeat(3, 1fr);
+  gap: 0.5em;
+  align-items: center;
+}
+.scope-desk form h2 {
+  font-size: 1.2em;
+}
+.playback,
+.chart-bar,
+.scope-desk .history-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.4em;
+  justify-content: center;
+}
+.scope-desk .history-row {
+  width: 100%;
+  justify-content: space-between;
+  white-space: normal;
+  margin-bottom: 4px;
+}
+.chart-bar button {
+  text-transform: capitalize;
+}
+.chart-bar button[aria-pressed="true"] {
+  background: #294a45;
+}
+.review {
+  display: grid;
+  gap: 0.6em;
+  padding: 0.5em 0 2em;
+}
+.review article {
+  padding: 1em;
+  background: #161d23;
+  border-radius: 10px;
+}
+.review h3 {
+  color: #a9dfd3;
+}
+.review article p {
+  margin-top: 0.45em;
+}

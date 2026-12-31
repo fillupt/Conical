@@ -17,10 +17,12 @@ export type Pair = Record<Eye, Rx> & { add: number };
 export const auxiliary = ["O", "OC", "RET", "6Δ", "±.50"] as const;
 type Arm = { in: boolean; mode: "axis" | "power"; power: number; flip: 0 | 1 };
 type Hardware = { aux: number; arm: Arm };
-export type Instrument = { near: boolean; rows: Record<Row, Pair>; active: Row } & Record<
-  Eye,
-  Hardware
->;
+export type Instrument = {
+  chart?: import("./targets").TargetType;
+  near: boolean;
+  rows: Record<Row, Pair>;
+  active: Row;
+} & Record<Eye, Hardware>;
 export type Dial = "sphere" | "coarse" | "cylinder" | "axis" | "add" | "aux";
 const zero = { sphere: 0, cylinder: 0, axis: 180 };
 const plano = { R: zero, L: zero, add: 0 };
@@ -73,6 +75,8 @@ export function loadPair(s: Instrument, p: Pair, ret: boolean): Instrument {
 export type Event = {
   state: Instrument;
   label: string;
+  fatigue?: number;
+  elapsed?: number;
   group?: number;
   reply?: string;
   compare?: "row" | "flip";
@@ -95,33 +99,129 @@ export const categories = [
   "Random",
   "Myopia",
   "Hyperopia",
+  "Simple myopic astigmatism",
+  "Compound myopic astigmatism",
+  "Simple hyperopic astigmatism",
+  "Compound hyperopic astigmatism",
   "Mixed astigmatism",
   "Emmetropia",
+  "Exact Rx",
 ] as const;
-export function patient(id: number, category: string = "Random", years?: number) {
+export type Options = {
+  category: string;
+  min: number;
+  max: number;
+  presbyopia: boolean;
+  gap: number;
+  habitual: string;
+  exact: Pair;
+};
+export const defaults: Options = {
+  category: "Random",
+  min: 10,
+  max: 90,
+  presbyopia: false,
+  gap: 0,
+  habitual: "Random",
+  exact: plano,
+};
+
+export function classify(rx: Rx) {
+  const high = rx.sphere,
+    low = high + rx.cylinder;
+  if (!rx.cylinder) return high === 0 ? "Emmetropia" : high < 0 ? "Myopia" : "Hyperopia";
+  if (!high) return "Simple myopic astigmatism";
+  if (!low) return "Simple hyperopic astigmatism";
+  if (high < 0) return "Compound myopic astigmatism";
+  if (low > 0) return "Compound hyperopic astigmatism";
+  return "Mixed astigmatism";
+}
+// Enumerate valid powers once so constraints never rely on unbounded retries.
+const powers: Rx[] = [];
+for (let i = -48; i <= 48; i++)
+  for (let j = 0; j <= 24; j++) powers.push({ sphere: i / 4, cylinder: -j / 4, axis: 180 });
+export function patient(
+  id: number,
+  category: string = "Random",
+  years?: number,
+  options: Options = defaults,
+) {
+  if (
+    category === "Exact Rx" &&
+    eyes.some((e) => {
+      const { sphere, cylinder, axis } = options.exact[e];
+      return (
+        !Number.isInteger(axis) ||
+        axis < 1 ||
+        axis > 180 ||
+        !Number.isInteger(4 * sphere) ||
+        Math.abs(sphere) > 12 ||
+        !Number.isInteger(4 * cylinder) ||
+        cylinder > 0 ||
+        cylinder < -6
+      );
+    })
+  )
+    throw Error("Use quarter-dioptre powers, minus cylinder and axes between 1 and 180.");
   let seed = id;
   const pick = (count: number) => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return Math.floor((seed / 2 ** 32) * count);
   };
-  const age = years ?? 12 + pick(59);
-  const kind =
-    category === "Random"
-      ? ["Myopia", "Myopia", "Hyperopia", "Mixed astigmatism"][pick(4)]
-      : category;
-  const base = 1 + pick(pick(20) ? 12 : 36);
-  function eye(offset: number): Rx {
-    const power = clamp(base + offset, 1, 36),
-      axis = 1 + pick(180);
-    if (kind === "Emmetropia") return zero;
-    if (kind === "Mixed astigmatism") {
-      const sphere = (1 + pick(8)) / 4;
-      return { sphere, cylinder: -sphere - (1 + pick(8)) / 4, axis };
-    }
-    const cylinder = -pick(8) / 4;
-    return { sphere: kind === "Myopia" ? -power / 4 : power / 4 - cylinder, cylinder, axis };
+  const choose = <T>(list: T[]) => list[pick(list.length)];
+  const min = Math.max(options.min, options.presbyopia ? 50 : 10),
+    max = options.max;
+  if (min > max)
+    throw Error(
+      "Choose a compatible age range. Presbyopia requires age 50 or above in this model.",
+    );
+  const middle = pick(10) < 8 && min <= 65 && max >= 18;
+  const lo = middle ? Math.max(18, min) : min,
+    hi = middle ? Math.min(65, max) : max;
+  const age = years ?? lo + pick(hi - lo + 1);
+  const tier = pick(100);
+  const limit = tier < 75 ? 3 : tier < 95 ? 6 : 12;
+  const gap = options.gap || (tier >= 95 && category === "Random" ? 2 : 0);
+  function generate(): Pair {
+    if (category === "Exact Rx") return options.exact;
+    const se = sphericalEquivalent;
+    // Select only categories able to meet a requested interocular difference.
+    const candidates =
+      category === "Random"
+        ? [
+            "Myopia",
+            "Myopia",
+            "Hyperopia",
+            "Compound myopic astigmatism",
+            "Compound myopic astigmatism",
+            "Compound hyperopic astigmatism",
+            "Mixed astigmatism",
+            "Simple myopic astigmatism",
+          ]
+        : [category];
+    const possible = candidates
+      .map((kind) => powers.filter((r) => classify(r) === kind))
+      .filter((pool) => Math.max(...pool.map(se)) - Math.min(...pool.map(se)) >= gap);
+    if (!possible.length)
+      throw Error("Reduce the minimum difference or change the refractive category.");
+    const pool = choose(possible);
+    const low = Math.min(...pool.map(se)),
+      high = Math.max(...pool.map(se));
+    const feasible = pool.filter((r) => Math.max(se(r) - low, high - se(r)) >= gap);
+
+    const typical = feasible.filter((r) => Math.abs(r.sphere) <= limit && -r.cylinder <= limit / 2);
+    const R = { ...choose(typical.length ? typical : feasible), axis: 1 + pick(180) };
+    const valid = pool.filter((r) => Math.abs(se(r) - se(R)) >= gap);
+    const close = valid.filter(
+      (r) => Math.abs(se(r) - se(R)) <= gap + 0.75 && Math.abs(r.cylinder - R.cylinder) <= 1,
+    );
+    const L = {
+      ...choose(close.length ? close : valid),
+      axis: normalizeAxis(R.axis + pick(41) - 20),
+    };
+    return pick(2) ? { R, L, add: 0 } : { R: L, L: R, add: 0 };
   }
-  const truth = { R: eye(0), L: eye(pick(20) ? pick(7) - 3 : 12), add: 0 };
+  const truth = generate();
   function estimate(rx: Rx): Rx {
     const pairs: Rx[] = [];
     for (let i = -4; i <= 4; i++)
@@ -137,6 +237,17 @@ export function patient(id: number, category: string = "Random", years?: number)
     };
   }
   const estimatePair = () => ({ R: estimate(truth.R), L: estimate(truth.L), add: 0 });
+  // Habitual prescriptions can include a common sphere shift and small axis changes.
+  const shift = (pick(7) - 3) / 4;
+  function previous(rx: Rx) {
+    const cylinder = clamp(rx.cylinder + (pick(3) - 1) / 4, -6, 0);
+    return {
+      sphere: clamp(rx.sphere + shift + (pick(3) - 1) / 4, -12, 12),
+      cylinder,
+      axis: normalizeAxis(rx.axis + pick(21) - 10),
+    };
+  }
+  const habitual = { R: previous(truth.R), L: previous(truth.L), add: 0 };
   const ages = [10, 20, 30, 35, 40, 45, 50, 55, 60, 70],
     amps = [15.5, 12.5, 9.5, 8, 6.5, 4, 2, 1, 0.5, 0.25];
   const i = Math.max(
@@ -150,14 +261,24 @@ export function patient(id: number, category: string = "Random", years?: number)
     id,
     age,
     truth,
-    amplitude,
+    amplitude: amplitude * (0.9 + pick(21) / 100),
+    sustainable: 0.7 + pick(101) / 1000,
+    endurance: 5 + pick(11),
+    recovery: 5 + pick(16),
     ret: estimatePair(),
-    habitual: pick(3) ? estimatePair() : null,
-    pupil: 4,
+    habitual:
+      options.habitual === "Yes" || (options.habitual === "Random" && pick(3)) ? habitual : null,
+    pupil: 3 + pick(9) / 4,
   };
 }
 export type Patient = ReturnType<typeof patient>;
-export function vision(s: Instrument, p: Patient) {
+export function advanceFatigue(p: Patient, demand: number, fatigue: number, seconds: number) {
+  const limit = p.amplitude * p.sustainable;
+  const effort = clamp((demand - limit) / (p.amplitude - limit), 0, 1);
+  const rate = effort > 0 ? effort / p.endurance : demand < limit ? -1 / p.recovery : 0;
+  return clamp(fatigue + seconds * rate, 0, 1);
+}
+export function vision(s: Instrument, p: Patient, fatigue = 0) {
   const trial = s.rows[s.active];
   function relaxed(e: Eye) {
     const { aux, arm } = s[e],
@@ -176,15 +297,19 @@ export function vision(s: Instrument, p: Patient) {
   }
   const open = eyes.filter((e) => s[e].aux !== 1);
   const raw = { R: relaxed("R"), L: relaxed("L") };
-  const accommodation = open.length
-    ? clamp(Math.min(...open.map((e) => sphericalEquivalent(raw[e]))), 0, p.amplitude)
+  const demand = open.length
+    ? clamp(Math.min(...open.map((e) => sphericalEquivalent(raw[e]))), 0, Infinity)
     : 0;
+  const available = p.amplitude * (1 - fatigue * (1 - p.sustainable));
+  const accommodation = Math.min(available, demand);
   const effective = (e: Eye) => ({ ...raw[e], sphere: raw[e].sphere - accommodation });
   const views = { R: effective("R"), L: effective("L") };
   const best = open.sort((a, b) => blur(views[a], p.pupil) - blur(views[b], p.pupil))[0];
   return {
     raw,
     views,
+    demand,
+    available,
     accommodation,
     best,
     image: best ? views[best] : null,
@@ -206,4 +331,28 @@ export function gridReply(rx: Rx, pupil: number) {
   if (Math.max(h, v) < 0.08) return "Both blurred.";
   if (Math.abs(h - v) < 0.08) return "Same.";
   return h > v ? "Horizontal clearer." : "Vertical clearer.";
+}
+
+export function retFrame(start: Instrument, end: Instrument, t: number): Instrument {
+  if (t >= 1) return end;
+  const a = start.rows[start.active],
+    b = end.rows[end.active];
+  function frame(e: Eye) {
+    function move(key: keyof Rx, offset: number) {
+      const fraction = clamp((t - offset - (e === "L" ? 0.15 : 0)) / 0.5, 0, 1);
+      const steps = key === "axis" ? 1 : 4;
+      const delta = b[e][key] - a[e][key];
+      const distance = key === "axis" ? wrap(delta + 90, 180) - 90 : delta;
+      return a[e][key] + Math.round(distance * fraction * steps) / steps;
+    }
+    return {
+      sphere: move("sphere", 0.05),
+      cylinder: move("cylinder", 0.18),
+      axis: normalizeAxis(move("axis", 0.35)),
+    };
+  }
+  return {
+    ...end,
+    rows: { ...end.rows, [end.active]: { R: frame("R"), L: frame("L"), add: b.add } },
+  };
 }

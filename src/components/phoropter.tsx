@@ -10,7 +10,9 @@ import {
 import {
   adjust,
   gridReply,
-  categories,
+  defaults,
+  retFrame,
+  type Options,
   eyes,
   loadPair,
   other,
@@ -28,6 +30,9 @@ import { initialTarget } from "@/lib/targets";
 import { PatientView } from "./patient-view";
 import { SturmDiagram } from "./sturm-diagram";
 import { Mechanics } from "./mechanics";
+import { PatientOptions } from "./patient-options";
+import { useEffort, useRetMotion } from "./use-effort";
+import { Review } from "./review";
 import "./phoropter.css";
 
 function RotationGuard() {
@@ -83,31 +88,66 @@ function newId() {
   return (crypto.getRandomValues(new Uint32Array(1))[0] % 900000) + 100000;
 }
 export function Phoropter() {
-  const [category, setCategory] = useState("Random"),
-    [age, setAge] = useState("");
+  const [options, configure] = useState(defaults);
   const [person, next] = useState(() => patient(newId()));
   const settings = useRef<HTMLDialogElement>(null);
   const [log, save] = useState<Event[]>([start]);
-  const current = log.at(-1)!,
-    s = current.state,
-    { active, rows } = s;
-  const v = vision(s, person);
-  const target = { ...initialTarget, near: s.near };
+  const [replay, seek] = useState<number | null>(null);
+  const [review, freeze] = useState(false);
+  const [large, enlarge] = useState(false);
+  const motion = useRetMotion();
+  const locked = motion.running || replay !== null;
+  const current = log[replay ?? log.length - 1];
+  const s = motion.running
+    ? retFrame(log.at(-2)!.state, current.state, motion.progress)
+    : current.state;
+  const { active, rows } = s;
+  const { fatigue, elapsed, resetEffort } = useEffort(
+    person,
+    vision(s, person).demand,
+    locked || review,
+  );
+  const effort = replay === null ? fatigue : (current.fatigue ?? 0);
+  const v = vision(s, person, effort);
+  const target = {
+    ...initialTarget,
+    type: s.near ? "letters" : (s.chart ?? initialTarget.type),
+    near: s.near,
+  };
+  function stamp() {
+    return { elapsed: elapsed.current, fatigue };
+  }
+  function loadRet() {
+    const end = loadPair(s, person.ret, true);
+    if (JSON.stringify(end) === JSON.stringify(s)) return;
+    edit("Set from ret", () => end);
+    motion.animate();
+  }
   function edit(
     label: string,
     apply: (s: Instrument) => Instrument,
     group?: number,
     compare?: Event["compare"],
   ) {
-    save((events) => adjust(events, { label, group, compare }, apply));
+    if (locked) return;
+    const event = { label, group, compare, ...stamp() };
+    save((events) => adjust(events, event, apply));
   }
   function recall(row: Row) {
     if (row !== active) edit("Switch to " + row, (b) => ({ ...b, active: row }), undefined, "row");
   }
-  function reset() {
-    next(patient(newId(), category, age ? Number(age) : undefined));
+  function reset(o: Options = options) {
+    next(patient(newId(), o.category, undefined, o));
+    configure(o);
     save([start]);
+    seek(null);
+    resetEffort();
     settings.current?.close();
+    document
+      .querySelectorAll<HTMLDetailsElement>(".scope-desk details")
+      .forEach((d) => (d.open = false));
+    freeze(false);
+    enlarge(false);
   }
   function answer() {
     if (!v.image) return "I can’t see anything.";
@@ -121,11 +161,11 @@ export function Phoropter() {
     }
     if (s.near) return gridReply(v.image, person.pupil);
     if (!current.compare) return "";
-    const before = vision(log.at(-2)!.state, person);
+    const before = vision(log.at(-2)!.state, person, current.fatigue);
     if (!before.image) return "";
     return preference(before.image, v.image, person.pupil).message;
   }
-  const response = current.reply ? "" : answer();
+  const response = locked || current.reply ? "" : answer();
   useLayoutEffect(() => {
     function stop(e: WheelEvent) {
       if (
@@ -142,118 +182,117 @@ export function Phoropter() {
     <>
       <RotationGuard />
       <main className="scope-desk">
-        <header>
-          <h1>Conoid</h1>
-          <span>
-            #{person.id} · Age {person.age}
-          </span>
-          <button
-            title="Patient settings"
-            aria-label="Patient settings"
-            onClick={() => settings.current?.showModal()}
-          >
-            <Settings2 size={19} />
-          </button>
-          <div className="flex-1" />
-          <button
-            aria-pressed={s.near}
-            onClick={() => edit(s.near ? "Distance" : "40 cm", (b) => ({ ...b, near: !b.near }))}
-          >
-            {s.near ? "40 cm" : "Distance"}
-          </button>
-          <button onClick={() => edit("Set from ret", (b) => loadPair(b, person.ret, true))}>
-            Set from ret
-          </button>
-          {person.habitual && (
-            <button
-              onClick={() => edit("Habitual Rx", (b) => loadPair(b, person.habitual!, false))}
-            >
-              Habitual Rx
+        {replay !== null && (
+          <aside className="playback">
+            <button disabled={!replay} onClick={() => seek(replay - 1)}>
+              Previous
             </button>
-          )}
-          <button className="primary" onClick={reset}>
-            <UserRoundPlus size={17} />
-            Next patient
-          </button>
-        </header>
-        <dialog ref={settings} aria-label="Patient settings">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              reset();
-            }}
-          >
-            <h2>Next patient</h2>
-            <label>
-              Refraction
-              <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                {categories.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Age
-              <input
-                type="number"
-                placeholder="Random"
-                min={10}
-                max={90}
-                value={age}
-                onChange={(e) => setAge(e.target.value)}
-              />
-            </label>
-            <footer>
-              <button type="button" onClick={() => settings.current?.close()}>
-                Close
-              </button>
-              <button className="primary">Next patient</button>
-            </footer>
-          </form>
-        </dialog>
-        <Mechanics state={s} edit={edit} />
-        <section className="console">
-          <div>
-            {(["A", "B"] as const).map((row) => (
+            <span>
+              {replay + 1} / {log.length} · {current.label}
+            </span>
+            <button disabled={replay === log.length - 1} onClick={() => seek(replay + 1)}>
+              Next
+            </button>
+            <button onClick={() => seek(null)}>Return to patient</button>
+          </aside>
+        )}
+        <div inert={locked} aria-busy={motion.running}>
+          <header>
+            <h1>Conoid</h1>
+            <span>
+              #{person.id} · Age {person.age}
+            </span>
+            <button
+              title="Patient settings"
+              aria-label="Patient settings"
+              onClick={() => settings.current?.showModal()}
+            >
+              <Settings2 size={19} />
+            </button>
+            <div className="flex-1" />
+            <button
+              aria-pressed={s.near}
+              onClick={() => edit(s.near ? "Distance" : "40 cm", (b) => ({ ...b, near: !b.near }))}
+            >
+              {s.near ? "40 cm" : "Distance"}
+            </button>
+            <button onClick={loadRet}>Set from ret</button>
+            {person.habitual && (
               <button
-                className="reading"
-                key={row}
-                aria-pressed={active === row}
-                onClick={() => recall(row)}
+                onClick={() => edit("Habitual Rx", (b) => loadPair(b, person.habitual!, false))}
               >
-                <strong>{row}</strong>
-                <Readout pair={rows[row]} prev={active === row ? rows[other(row)] : undefined} />
+                Habitual Rx
               </button>
-            ))}
-          </div>
-          <button onClick={() => recall(other(active))} title="Switch prescriptions">
-            <ArrowLeftRight size={18} /> A/B
-          </button>
-          <button
-            title="Undo"
-            aria-label="Undo"
-            disabled={log.length === 1}
-            onClick={() => save(log.slice(0, -1))}
-          >
-            <Undo2 size={18} />
-          </button>
-          <button
-            className="primary"
-            disabled={!response || !!current.reply}
-            onClick={() => save([...log, { state: s, label: "Ask patient", reply: response }])}
-          >
-            <MessageCircle size={18} />
-            Ask patient
-          </button>
-        </section>
+            )}
+            <button className="primary" onClick={() => reset()}>
+              <UserRoundPlus size={17} />
+              Next patient
+            </button>
+          </header>
+          <PatientOptions dialog={settings} options={options} apply={reset} />
+          <Mechanics state={s} edit={edit} />
+          <section className="console">
+            <div>
+              {(["A", "B"] as const).map((row) => (
+                <button
+                  className="reading"
+                  key={row}
+                  aria-pressed={active === row}
+                  onClick={() => recall(row)}
+                >
+                  <strong>{row}</strong>
+                  <Readout pair={rows[row]} prev={active === row ? rows[other(row)] : undefined} />
+                </button>
+              ))}
+            </div>
+            <button onClick={() => recall(other(active))} title="Switch prescriptions">
+              <ArrowLeftRight size={18} /> A/B
+            </button>
+            <button
+              title="Undo"
+              aria-label="Undo"
+              disabled={log.length === 1}
+              onClick={() => save(log.slice(0, -1))}
+            >
+              <Undo2 size={18} />
+            </button>
+            <button
+              className="primary"
+              disabled={!response || !!current.reply}
+              onClick={() =>
+                save([...log, { state: s, label: "Ask patient", reply: response, ...stamp() }])
+              }
+            >
+              <MessageCircle size={18} />
+              Ask patient
+            </button>
+          </section>
+        </div>
         <output aria-live="polite">{current.reply}</output>
         <details>
           <summary>Patient view</summary>
-          <div className="view">
+          <div className="chart-bar">
+            {!s.near &&
+              (["letters", "landolt", "dots", "fan"] as const).map((t) => (
+                <button
+                  key={t}
+                  disabled={locked}
+                  aria-pressed={target.type === t}
+                  onClick={() => edit(t, (b) => ({ ...b, chart: t }))}
+                >
+                  {t === "landolt" ? "Landolt C" : t}
+                </button>
+              ))}
+            <button onClick={() => enlarge(!large)}>{large ? "Reduce" : "Enlarge"}</button>
+          </div>
+          <div className="view" style={{ maxWidth: large ? "100%" : undefined }}>
             {!v.image ? (
               <div className="aspect-[3/2] bg-black" />
             ) : v.prism ? (
-              <div className="mx-auto w-1/2">
+              <div
+                className="mx-auto w-1/2 grid"
+                style={{ gap: s.R.aux === 3 && s.L.aux === 3 ? "6em" : "1em" }}
+              >
                 <PatientView target={target} rx={v.views.L} pupil={person.pupil} />
                 <PatientView target={target} rx={v.views.R} pupil={person.pupil} />
               </div>
@@ -264,7 +303,11 @@ export function Phoropter() {
         </details>
         <details>
           <summary>Optics</summary>
-          <p>Shared accommodation {formatD(v.accommodation)} D</p>
+          <p>
+            Shared accommodation {formatD(v.accommodation)} D · Demand {formatD(v.demand)} D ·
+            Available {formatD(v.available)} D · Sustainable{" "}
+            {formatD(person.amplitude * person.sustainable)} D
+          </p>
           <div className="grid grid-cols-2 gap-4">
             {eyes.map((e) => (
               <div key={e}>
@@ -280,21 +323,30 @@ export function Phoropter() {
         </details>
         <details>
           <summary>History</summary>
-          {log.map(({ label, reply, state }, i) => (
-            <p key={i}>
-              {i + 1} · {label} ·{" "}
-              {reply ??
-                eyes.map((e) => e + " " + formatRx(state.rows[state.active][e])).join(" / ")}
-            </p>
+          {log.map(({ label, state, elapsed, reply }, i) => (
+            <button
+              className="history-row"
+              key={i}
+              disabled={motion.running}
+              onClick={() => {
+                seek(i);
+                window.scrollTo(0, 0);
+              }}
+            >
+              <span>
+                {Math.floor(elapsed ?? 0)}s · {label}
+              </span>
+              <span>
+                {reply ??
+                  eyes.map((e) => e + " " + formatRx(state.rows[state.active][e])).join(" / ")}
+              </span>
+              Replay
+            </button>
           ))}
         </details>
-        <details>
+        <details onToggle={(e) => freeze(e.currentTarget.open)}>
           <summary>Review refraction</summary>
-          {eyes.map((e) => (
-            <p key={e}>
-              {e} · Final {formatRx(rows[active][e])} · True {formatRx(person.truth[e])}
-            </p>
-          ))}
+          {review && <Review events={log} person={person} fatigue={fatigue} />}
         </details>
       </main>
     </>

@@ -1,6 +1,12 @@
+import { sphericalEquivalent } from "./optics";
 import { describe, it, expect } from "vitest";
 import {
   adjust,
+  advanceFatigue,
+  retFrame,
+  classify,
+  defaults,
+  categories,
   eyes,
   initial,
   loadPair,
@@ -50,8 +56,8 @@ describe("mechanical controls", () => {
     p.truth = { ...p.truth, R: { ...p.truth.R, sphere: 3 } };
     expect(vision(initial, p).accommodation).toBe(0);
     const s = turn(initial, "L", "aux", 1);
-    expect(vision(s, p).accommodation).toBe(2);
-    expect(vision(s, p).image?.sphere).toBe(1);
+    expect(vision(s, p).accommodation).toBe(p.amplitude);
+    expect(vision(s, p).image?.sphere).toBeCloseTo(3 - p.amplitude);
     expect(vision(turn(s, "R", "aux", 1), p).image).toBeNull();
   });
   it("applies linked add only at near and compares grid contrast", () => {
@@ -81,5 +87,88 @@ describe("mechanical controls", () => {
         expect(b.cylinder).toBeLessThanOrEqual(0);
       }
     }
+  });
+});
+
+describe("patient settings and effort", () => {
+  it("honours every requested category and habitual setting", () => {
+    for (const category of categories.slice(1, -1))
+      for (let i = 1; i <= 16; i++) {
+        const p = patient(i * 13, category, undefined, {
+          ...defaults,
+          presbyopia: true,
+          habitual: "No",
+        });
+        expect(p.age).toBeGreaterThanOrEqual(50);
+        expect(p.habitual).toBeNull();
+        for (const e of eyes) expect(classify(p.truth[e])).toBe(category);
+      }
+  });
+  it("honours a minimum MSE gap for random and specified categories", () => {
+    for (const gap of [1, 3, 6, 12])
+      for (let i = 0; i < 12; i++) {
+        const { truth } = patient(i * 13, "Random", undefined, { ...defaults, gap });
+        expect(
+          Math.abs(sphericalEquivalent(truth.L) - sphericalEquivalent(truth.R)),
+        ).toBeGreaterThanOrEqual(gap);
+      }
+    expect(() => patient(1, "Emmetropia", undefined, { ...defaults, gap: 1 })).toThrow();
+    expect(() =>
+      patient(1, "Random", undefined, { ...defaults, presbyopia: true, max: 30 }),
+    ).toThrow();
+  });
+  it("retains exact values at the physical limits and rejects plus cylinder", () => {
+    const exact = {
+      R: { sphere: 12, cylinder: -6, axis: 1 },
+      L: { sphere: -12, cylinder: 0, axis: 180 },
+      add: 0,
+    };
+    const config = { ...defaults, exact, habitual: "Yes", min: 40, max: 40 };
+    const p = patient(5, "Exact Rx", undefined, config);
+    expect(p.age).toBe(40);
+    expect(p.truth).toEqual(exact);
+    expect(p.habitual).toBeTruthy();
+    expect(p.ret.R.sphere).toBeLessThanOrEqual(12);
+    expect(p.ret.L.sphere).toBeGreaterThanOrEqual(-12);
+    expect(() =>
+      patient(5, "Exact Rx", undefined, {
+        ...config,
+        exact: { ...exact, L: { ...exact.L, cylinder: 1 } },
+      }),
+    ).toThrow();
+  });
+  it("uses reserve then recovers at low demand", () => {
+    const p = patient(254, "Emmetropia", 45);
+    const limit = p.amplitude * p.sustainable;
+    expect(p.sustainable).toBeGreaterThanOrEqual(0.7);
+    expect(p.sustainable).toBeLessThanOrEqual(0.8);
+    expect(advanceFatigue(p, limit, 0, 100)).toBe(0);
+    expect(advanceFatigue(p, p.amplitude, 0, p.endurance)).toBeCloseTo(1);
+    expect(advanceFatigue(p, (limit + p.amplitude) / 2, 0, p.endurance)).toBeCloseTo(0.5);
+    expect(advanceFatigue(p, 0, 1, p.recovery)).toBeCloseTo(0);
+    const s = turn(turn(initial, "R", "sphere", -20), "L", "aux", 1);
+    expect(vision(s, p, 1).accommodation).toBeCloseTo(limit);
+    expect(vision(s, p, 1).views.R.sphere).toBeGreaterThan(vision(s, p, 0).views.R.sphere);
+  });
+  it("allows a young patient to see clearly with excess minus", () => {
+    const p = patient(141, "Emmetropia", 20);
+    const v = vision(turn(turn(initial, "R", "sphere", -4), "L", "aux", 1), p);
+    expect(v.image?.sphere).toBeCloseTo(0);
+    expect(v.accommodation).toBe(1);
+    expect(v.raw.R.sphere).toBe(1);
+  });
+  it("animates both net lenses and leaves the other row untouched", () => {
+    const s = turn(initial, "L", "cylinder", 1);
+    const end = loadPair(s, patient(84, "Myopia").ret, true);
+    for (const t of [0, 0.3, 0.6, 1]) {
+      const frame = retFrame(s, end, t);
+      expect(frame.rows.B).toEqual(s.rows.A);
+      for (const e of eyes) {
+        expect(frame[e].aux).toBe(2);
+        expect(Number.isInteger(frame.rows.A[e].sphere * 4)).toBe(true);
+      }
+    }
+    expect(retFrame(s, end, 0).rows.A).toEqual(s.rows.A);
+    expect(retFrame(s, end, 1)).toEqual(end);
   });
 });
