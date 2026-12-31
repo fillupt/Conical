@@ -1,0 +1,196 @@
+html:has(.rotate[open]) {
+  overflow: hidden;
+}
+.rotate,
+.scope-desk dialog {
+  margin: auto;
+  background: #171e25;
+  color: #f2f2ec;
+  border: 1px solid #38434b;
+  padding: 32px;
+  border-radius: 18px;
+  font-size: 20px;
+}
+.rotate::backdrop {
+  background: #0c1015;
+}
+.rotate svg {
+  margin: 0 auto 18px;
+  color: #ace2d6;
+}
+.scope-desk {
+  max-width: 1240px;
+  margin: auto;
+  padding: 0 2.2vw 4rem;
+  font-size: clamp(12px, 1.36vw, 16px);
+}
+.scope-desk header,
+.scope-desk footer,
+.scope-desk button,
+.console {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+.scope-desk header {
+  height: clamp(62px, 9dvh, 90px);
+  border-bottom: 1px solid #29313a;
+  color: #adbac0;
+}
+.scope-desk h1 {
+  font: 500 2em Georgia;
+  color: #fff8e8;
+  margin-right: 0.5em;
+  letter-spacing: -0.04em;
+}
+.scope-desk button,
+.scope-desk input,
+.scope-desk select {
+  background: #1d242b;
+  padding: 0 0.9em;
+  border-radius: 9px;
+  min-height: 3em;
+  font-weight: 500;
+  color: #e7ebeb;
+  border: 1px solid #37424a;
+  justify-content: center;
+  white-space: nowrap;
+}
+.scope-desk button:hover:not(:disabled) {
+  filter: brightness(1.25);
+}
+.scope-desk button:disabled {
+  opacity: 0.48;
+}
+.scope-desk button.primary {
+  background: #a9dfd3;
+  color: #0c2823;
+}
+.scope-desk dialog::backdrop {
+  background: #06080bbc;
+}
+.scope-desk form {
+  display: grid;
+  gap: 1rem;
+  font-size: 16px;
+}
+.scope-desk form label {
+  display: grid;
+  gap: 0.25em;
+}
+.device {
+  display: block;
+  margin: clamp(12px, 3dvh, 36px) auto;
+  width: 100%;
+  max-height: max(320px, calc(100dvh - 260px));
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background: radial-gradient(ellipse, #212b34 0%, transparent 72%);
+}
+.mechanism {
+  cursor: pointer;
+  touch-action: none;
+}
+.mechanism:focus-visible {
+  outline: 2px solid #a5e4d7;
+  outline-offset: 2px;
+}
+.mechanism:hover {
+  filter: brightness(1.14);
+}
+.console {
+  background: #12171c;
+  border: 1px solid #2c353e;
+  border-radius: 16px;
+  padding: 0.65em;
+  gap: 0.65em;
+}
+.console > div {
+  flex: 1;
+}
+.scope-desk .reading {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font: 500 1.08em monospace;
+  background: transparent;
+  color: #a0abb5;
+  border-color: transparent;
+  min-height: 2.7em;
+  padding: 0 0.6em;
+}
+.reading > span {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+}
+.reading span span {
+  min-width: 5.6ch;
+  text-align: right;
+}
+.reading b {
+  font: 600 0.76em system-ui;
+  color: #91a2ae;
+}
+.scope-desk .reading[aria-pressed="true"] {
+  color: #eff9f7;
+  background: #1c3333;
+  border-color: #406661;
+}
+.reading[aria-pressed="true"] strong,
+.reading .change {
+  color: #99e8d5;
+}
+.scope-desk output {
+  display: block;
+  min-height: 2.25em;
+  line-height: 2.25;
+  text-align: right;
+  color: #ace2d6;
+}
+.scope-desk details {
+  border-top: 1px solid #29313a;
+  padding-bottom: 0.4em;
+}
+.scope-desk summary {
+  cursor: pointer;
+  padding: 0.8em 0.25em;
+  font-weight: 500;
+}
+.scope-desk summary::marker {
+  color: #94cbbf;
+}
+.view {
+  max-width: 720px;
+  margin: auto;
+}
+@media (max-width: 960px) {
+  .scope-desk {
+    padding-inline: 1vw;
+  }
+  .console {
+    gap: 4px;
+  }
+  .console button {
+    padding: 0 0.5em;
+  }
+  .reading > span {
+    gap: 0;
+  }
+  .scope-desk .reading {
+    font-size: 1em;
+  }
+}
+.scope-desk header button[aria-pressed="true"] {
+  border-color: #93d1c0;
+  color: #93d1c0;
+}
+@media (orientation: portrait) {
+  html {
+    overflow: hidden;
+  }
+  .device * {
+    transition: none !important;
+  }
+}

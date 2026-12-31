@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { type Rx, classifyResidual, formatD, padAxis, qty, plotRange, sturmOf } from "@/lib/optics";
 
 type SturmDiagramProps = {
@@ -22,7 +22,7 @@ export function SturmDiagram({ rx: residual, sturm, ghost }: SturmDiagramProps) 
   const xPost = xOfD(sturm.posterior.power);
   const xSe = xOfD(sturm.se);
   const classification = classifyResidual(residual);
-  const clipId = "sturm-clip";
+  const clipId = useId();
 
   return (
     <section className="rounded-xl bg-surface p-4 shadow-[var(--shadow-border)] sm:p-5">

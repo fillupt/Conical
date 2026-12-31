@@ -9,11 +9,11 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: `${APP_NAME} — Jackson Cross Cylinder` },
+      { title: `${APP_NAME} — Subjective refraction` },
       {
         name: "description",
         content:
-          "See residual astigmatism as a sine wave and watch Sturm’s conoid move as you flip a Jackson cross cylinder.",
+          "Practise subjective refraction with a mechanical phoropter and compare the patient view with the optics.",
       },
       { name: "theme-color", content: "#0b0d10" },
     ],

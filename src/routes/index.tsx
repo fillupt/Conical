@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Workbench } from "@/components/workbench";
+import { Phoropter } from "@/components/phoropter";
 
 export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
-  return <Workbench />;
+  return <Phoropter />;
 }
