@@ -148,7 +148,7 @@ type EyeState = {
   compensate: boolean;
 };
 
-type WorkbenchState = EyeState & {
+export type WorkbenchState = EyeState & {
   eye: Eye;
   other: EyeState;
   pupil: number;
@@ -182,7 +182,7 @@ type WorkbenchState = EyeState & {
   zeroCorrection: () => void;
 };
 
-function boundRx(rx: Rx): Rx {
+export function boundRx(rx: Rx): Rx {
   return {
     sphere: clamp(snapQuarter(rx.sphere), SPHERE_MIN, SPHERE_MAX),
     cylinder: clamp(snapQuarter(rx.cylinder), CYL_MIN, CYL_MAX),

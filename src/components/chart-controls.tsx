@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Eye, Maximize2, Minimize2, Shuffle } from "lucide-react";
-import { useWorkbench } from "@/lib/store";
+import { useControls } from "@/lib/controls";
 import { formatRx } from "@/lib/optics";
 import { presentations } from "@/lib/simulation";
 import { label, chartScale, type Target, type TargetType } from "@/lib/targets";
@@ -16,11 +16,15 @@ const names: Record<TargetType, string> = {
 export function ChartControls({
   target: t,
   change,
+  examiner = false,
+  interaction,
 }: {
   target: Target;
+  examiner?: boolean;
+  interaction?: React.ReactNode;
   change: (t: Target) => void;
 }) {
-  const s = useWorkbench();
+  const s = useControls();
   const { active, other } = presentations(s);
   const jcc = s.jccMode !== "off",
     enabled = jcc || !!s.reference;
@@ -36,7 +40,7 @@ export function ChartControls({
       if (e.altKey || e.metaKey || e.ctrlKey || e.repeat) return;
       const el = e.target as HTMLElement;
       if (el.isContentEditable || el.closest("input,textarea,select,[role=slider]")) return;
-      const st = useWorkbench.getState();
+      const st = s;
       switch (e.key.toLowerCase()) {
         case "1":
           st.present(0);
@@ -59,11 +63,18 @@ export function ChartControls({
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [s]);
   const set = (patch: Partial<Target>) => change({ ...t, ...patch });
   const multi = t.type === "letters" && !t.single;
   const max = multi ? 6 : 10;
-  const image = <PatientView target={t} rx={active.presented.rx} pupil={s.pupil} other={other} />;
+  const image = (
+    <PatientView
+      target={t}
+      rx={examiner ? { sphere: 0, cylinder: 0, axis: 180 } : active.presented.rx}
+      pupil={s.pupil}
+      other={examiner ? null : other}
+    />
+  );
   const comparison = (
     <div className="flex flex-wrap items-center justify-center gap-2 py-2">
       {([0, 1] as const).map((n) => (
@@ -115,6 +126,7 @@ export function ChartControls({
         <div className="stage">{image}</div>
         {comparison}
       </section>
+      {interaction}
       <div className="panel space-y-3">
         <div className="flex flex-wrap items-center gap-1">
           {(Object.keys(names) as TargetType[]).map((type) => (
@@ -205,7 +217,7 @@ export function ChartControls({
             </>
           )}
         </div>
-        {!jcc && (
+        {!jcc && !s.practice && (
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
             <Button size="sm" onClick={() => s.save()}>
               {s.reference ? "Replace reference" : "Save reference"}

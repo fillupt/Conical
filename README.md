@@ -2,6 +2,23 @@
 
 Conoid is a browser-based distance refraction teaching tool. Start with **Fog and defog**. Confirm clear focus, add +1.00 D, then reduce the fog in 0.25 D steps. Compare the first clear focus with one extra minus step and return to the relaxed endpoint.
 
+## Practice
+
+Choose **Practice**, select one of eight cases and begin with the displayed objective refraction. The patient’s prescription and optical feedback are hidden during practice. Switch between a sharp examiner chart and the simulated retinal image without changing the comparison.
+
+1. Fog the viewing eye and refine sphere. A quick sphere comparison starts on 1. Show 2, ask the patient, then keep either lens. Use **Save 1 & edit 2** for a custom pair.
+2. For JCC, select axis or power. Explicitly present both faces with 1 and 2 after each adjustment, then ask again. Flip, adjust and repeat until equality or reversal. The optional compensation control starts off.
+3. Recheck sphere and confirm whether an extra +0.25 D reduces clarity. Finish each eye and submit both. Changing the lenses reopens an endpoint.
+4. Select a step in the report to replay the target and optics. Practice is held in memory. Refreshing clears progress. Switching to Explore preserves the session.
+
+### Teaching model
+
+Replies compare the RMS of the two effective principal defocus values, scaled by pupil diameter relative to 4 mm. Differences under 0.10 produce equality, differences from 0.10 to below 0.25 produce a slight preference and larger differences produce a definite preference. Equal presentations above 2.00 on both sides get a severe-blur reply. This model is deterministic and independent of letter identity and orientation. It does not simulate reading letters.
+
+Each eye earns up to 60 points for relaxed prescription accuracy and 40 for technique. Technique checks cover fogging, sphere comparisons, JCC equality or reversal, compensation and endpoint confirmation. Spherical cases omit cylinder tasks and rescale applicable points. The mean of the eye scores determines the case result. A relaxed residual MSE of +0.50 D or more in either eye flags the endpoint for review even with good clarity. See `src/lib/assessment.ts` for scoring and `src/lib/preference.ts` for thresholds.
+
+These thresholds and authored cases are illustrative and require educator validation. All case data is client-side. This is a learning tool for informal practice.
+
 ## Patient view
 
 Use **R** and **L** to refract one eye at a time. The fellow eye is occluded. Each eye keeps its trial lenses, saved reference, compensation and progress. Unknown A and B have different prescriptions in each eye. Reset case restores both eyes.

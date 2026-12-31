@@ -10,25 +10,19 @@ import {
   padAxis,
   plusMeridian,
 } from "@/lib/optics";
-import { compensation, useWorkbench } from "@/lib/store";
+import { useControls } from "@/lib/controls";
+import { compensation } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 type Which = "patient" | "correction";
 
 export function RxPanel({ which }: { which: Which }) {
-  const rx = useWorkbench((s) => s[which]);
-  const setSphere = useWorkbench((s) => s.setSphere);
-  const setCylinder = useWorkbench((s) => s.setCylinder);
-  const setAxis = useWorkbench((s) => s.setAxis);
-
-  const zeroCorrection = useWorkbench((s) => s.zeroCorrection);
-  const jccMode = useWorkbench((s) => s.jccMode);
-  const jccFlip = useWorkbench((s) => s.jccFlip);
-
+  const s = useControls();
+  const rx = s[which];
+  const { setSphere, setCylinder, setAxis, zeroCorrection, jccMode, jccFlip, anchor, compensate } =
+    s;
   const cylUnused = Math.abs(rx.cylinder) < 0.01;
   const isCorrection = which === "correction";
-  const anchor = useWorkbench((s) => s.anchor);
-  const compensate = useWorkbench((s) => s.compensate);
   function canChangeCylinder(delta: number) {
     const next = rx.cylinder + delta;
     const sphere = rx.sphere + (isCorrection && compensate ? compensation(next - anchor) : 0);
@@ -92,6 +86,22 @@ export function RxPanel({ which }: { which: Which }) {
           jcc={jccOverlay}
         />
       </div>
+      {s.practice && (
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
+          {[-15, -10, -5, -1, 1, 5, 10, 15].map((delta) => (
+            <Button
+              key={delta}
+              size="sm"
+              className="px-2"
+              aria-label={"Axis " + delta + " degrees"}
+              onClick={() => setAxis(which, rx.axis + delta)}
+            >
+              {delta > 0 ? "+" : ""}
+              {delta}°
+            </Button>
+          ))}
+        </div>
+      )}
       {jccOverlay ? (
         <p className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-subtle">
           <span className="flex items-center gap-1">

@@ -3,6 +3,7 @@ import { formatD, SPHERE_MIN, SPHERE_MAX } from "@/lib/optics";
 import type { OpticalState } from "@/lib/simulation";
 import { Button } from "./ui/button";
 
+import { useControls } from "@/lib/controls";
 const prompts = [
   "Inspect the starting chart and confirm focus.",
   "Fog with +1.00 D. Observe the smallest row.",
@@ -15,7 +16,7 @@ const prompts = [
   "Complete. Open technical review for the explanation.",
 ];
 export function Fogging() {
-  const s = useWorkbench();
+  const s = useControls();
   const a = s.accommodation;
   const due = compensation(s.correction.cylinder - s.anchor);
   const ready =
@@ -25,7 +26,7 @@ export function Fogging() {
     a.mode === "automatic" &&
     a.available >= 0.25 &&
     s.jccMode === "off";
-  const checkpoint = sequence[Math.max(0, s.step - 1)];
+  const checkpoint = sequence[Math.max(0, (s.practice ? 0 : s.step) - 1)];
   const recovery = s.preview
     ? "Choose 2 to continue the exercise."
     : !ready
@@ -53,7 +54,7 @@ export function Fogging() {
           })}
         </div>
       </div>
-      {s.activePreset === "fog" && s.jccMode === "off" && (
+      {!s.practice && s.activePreset === "fog" && s.jccMode === "off" && (
         <div className="space-y-2 border-l-2 border-accent pl-3 text-sm">
           <p className="text-xs text-accent">Maximum plus · {Math.min(s.step + 1, 8)} / 8</p>
           <p>{recovery ?? prompts[s.step]}</p>
@@ -78,11 +79,13 @@ export function Fogging() {
         />
         Maintain spherical equivalent
       </label>
-      <p className="text-xs text-muted">
-        {due && !s.compensate
-          ? "Suggested sphere change " + formatD(due) + " D to compensate."
-          : "Compensate every 0.50 D of cylinder with 0.25 D of opposite sphere."}
-      </p>
+      {!s.practice && (
+        <p className="text-xs text-muted">
+          {due && !s.compensate
+            ? "Suggested sphere change " + formatD(due) + " D to compensate."
+            : "Compensate every 0.50 D of cylinder with 0.25 D of opposite sphere."}
+        </p>
+      )}
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Practice } from "./practice";
 import { Guide } from "./guide";
 import { JccPanel } from "./jcc-panel";
 import { PatientView, PointSpread } from "./patient-view";
@@ -151,67 +152,100 @@ function Review({ target }: { target: Target }) {
 
 export function Workbench() {
   const s = useWorkbench();
+  const [practice, mode] = useState(false);
   const [target, change] = useState(initialTarget);
   const [review, show] = useState(false);
   return (
     <main className="mx-auto max-w-[1440px] space-y-4 px-3 pb-10 sm:px-6">
       <header className="flex flex-wrap items-center gap-3 border-b border-border py-3">
         <h1 className="mr-auto font-serif text-3xl">Conoid</h1>
-        <div className="flex items-center gap-1">
-          {(["R", "L"] as const).map((eye) => (
-            <Button
-              key={eye}
-              size="sm"
-              variant={eye === s.eye ? "primary" : "subtle"}
-              aria-pressed={eye === s.eye}
-              onClick={() => s.selectEye(eye)}
-            >
-              {eye}
-            </Button>
-          ))}
-        </div>
-        <label className="flex min-w-0 items-center gap-2 text-sm">
-          Case
-          <select
-            className="min-w-0 max-w-[48vw]"
-            value={s.activePreset}
-            onChange={(e) => s.applyPreset(e.target.value)}
+        <nav className="flex gap-1" aria-label="Mode">
+          <Button
+            size="sm"
+            variant={!practice ? "primary" : "subtle"}
+            aria-pressed={!practice}
+            onClick={() => mode(false)}
           >
-            {PRESETS.map((p, i) => (
-              <option value={p.id} key={p.id}>
-                {i < 3 ? p.name : "Case " + (i - 2).toString().padStart(2, "0")}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button size="sm" onClick={() => s.applyPreset(s.activePreset)}>
-          Reset case
-        </Button>
+            Explore
+          </Button>
+          <Button
+            size="sm"
+            variant={practice ? "primary" : "subtle"}
+            aria-pressed={practice}
+            onClick={() => {
+              mode(true);
+              show(false);
+              s.configure({ mode: "automatic" });
+            }}
+          >
+            Practice
+          </Button>
+        </nav>
+        {!practice && (
+          <>
+            <div className="flex items-center gap-1">
+              {(["R", "L"] as const).map((eye) => (
+                <Button
+                  key={eye}
+                  size="sm"
+                  variant={eye === s.eye ? "primary" : "subtle"}
+                  aria-pressed={eye === s.eye}
+                  onClick={() => s.selectEye(eye)}
+                >
+                  {eye}
+                </Button>
+              ))}
+            </div>
+            <label className="flex min-w-0 items-center gap-2 text-sm">
+              Case
+              <select
+                className="min-w-0 max-w-[48vw]"
+                value={s.activePreset}
+                onChange={(e) => s.applyPreset(e.target.value)}
+              >
+                {PRESETS.map((p, i) => (
+                  <option value={p.id} key={p.id}>
+                    {i < 3 ? p.name : "Case " + (i - 2).toString().padStart(2, "0")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button size="sm" onClick={() => s.applyPreset(s.activePreset)}>
+              Reset case
+            </Button>
+          </>
+        )}
       </header>
-      <div className="bench">
-        <div className="chart-column">
-          <ChartControls target={target} change={change} />
-        </div>
-        <aside className="grid min-w-0 gap-3">
-          <RxPanel which="correction" />
-          {s.activePreset === "fog" && <Fogging />}
-          <JccPanel />
-          {s.activePreset !== "fog" && <Fogging />}
-        </aside>
-      </div>
-      <details
-        className="panel"
-        onToggle={(e) => {
-          const open = e.currentTarget.open;
-          show(open);
-          if (!open) s.configure({ mode: "automatic" });
-        }}
-      >
-        <summary>Technical review</summary>
-        {review && <Review target={target} />}
-      </details>
-      <Configuration />
-      <Guide />
+      {practice ? (
+        <Practice />
+      ) : (
+        <>
+          <div className="bench">
+            <div className="chart-column">
+              <ChartControls target={target} change={change} />
+            </div>
+            <aside className="grid min-w-0 gap-3">
+              <RxPanel which="correction" />
+              {s.activePreset === "fog" && <Fogging />}
+              <JccPanel />
+              {s.activePreset !== "fog" && <Fogging />}
+            </aside>
+          </div>
+          <details
+            className="panel"
+            onToggle={(e) => {
+              const open = e.currentTarget.open;
+              show(open);
+              if (!open) s.configure({ mode: "automatic" });
+            }}
+          >
+            <summary>Technical review</summary>
+            {review && <Review target={target} />}
+          </details>
+          <Configuration />
+          <Guide />
+        </>
+      )}
     </main>
   );
 }

@@ -1,7 +1,7 @@
 import { Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JCC_POWERS, type JccMode } from "@/lib/optics";
-import { useWorkbench } from "@/lib/store";
+import { useControls } from "@/lib/controls";
 import { cn } from "@/lib/utils";
 
 const MODES: { id: JccMode; label: string }[] = [
@@ -11,28 +11,26 @@ const MODES: { id: JccMode; label: string }[] = [
 ];
 
 export function JccPanel() {
-  const plus = useWorkbench((s) => s.correction.cylinder > 0);
-  const jccMode = useWorkbench((s) => s.jccMode);
-  const jccPower = useWorkbench((s) => s.jccPower);
-  const setJccMode = useWorkbench((s) => s.setJccMode);
-  const setJccPower = useWorkbench((s) => s.setJccPower);
-  const flipJcc = useWorkbench((s) => s.flipJcc);
-
+  const s = useControls();
+  const plus = s.correction.cylinder > 0;
+  const { jccMode, jccPower, setJccMode, setJccPower, flipJcc } = s;
   return (
     <section className="rounded-xl bg-surface p-4 shadow-[var(--shadow-border)]">
       <header className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="font-serif text-lg tracking-tight">Cross cylinder</h2>
           <p className="mt-1 text-xs text-muted">
-            {jccMode === "off"
-              ? "JCC is out of the trial frame"
-              : jccMode === "axis"
-                ? plus
-                  ? "Rotate toward preferred white marks (+cyl)"
-                  : "Rotate toward preferred red marks (−cyl)"
-                : plus
-                  ? "White on axis adds plus cylinder, red reduces it"
-                  : "Red on axis adds minus cylinder, white reduces it"}
+            {s.practice
+              ? "Compare both faces before asking."
+              : jccMode === "off"
+                ? "JCC is out of the trial frame"
+                : jccMode === "axis"
+                  ? plus
+                    ? "Rotate toward preferred white marks (+cyl)"
+                    : "Rotate toward preferred red marks (−cyl)"
+                  : plus
+                    ? "White on axis adds plus cylinder, red reduces it"
+                    : "Red on axis adds minus cylinder, white reduces it"}
           </p>
         </div>
         <Button variant="primary" onClick={flipJcc} disabled={jccMode === "off"}>

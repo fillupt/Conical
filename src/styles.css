@@ -175,3 +175,11 @@ dialog .chart {
     position: static;
   }
 }
+@media (min-width: 901px) {
+  .practice .stage {
+    height: min(37vw, 46dvh);
+  }
+  .practice .stage .chart {
+    max-width: 69dvh;
+  }
+}
