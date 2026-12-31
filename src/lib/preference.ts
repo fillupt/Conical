@@ -23,11 +23,12 @@ export function preference(a: Rx, b: Rx, pupil: number): PatientResponse {
     return { preference: "equal", strength: "none", message: "They look about the same." };
   }
   const choice = first < second ? "first" : "second";
+  const view = choice === "first" ? 1 : 2;
   return delta < thresholds.definite
     ? {
         preference: choice,
         strength: "slight",
-        message: "I think the " + choice + " one is a little clearer.",
+        message: `I think view ${view} is a little clearer.`,
       }
-    : { preference: choice, strength: "definite", message: "Definitely the " + choice + " one." };
+    : { preference: choice, strength: "definite", message: `Definitely view ${view}.` };
 }

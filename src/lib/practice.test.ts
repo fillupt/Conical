@@ -25,6 +25,10 @@ function sphere(s: Session, delta: number, face: 0 | 1) {
   return advance(ask(advance(s, { type: "quick", delta })), { type: "keep", face });
 }
 describe("deterministic patient", () => {
+  it("names the preferred view in presentation order", () => {
+    expect(preference(rx(0), rx(0.5), 4).message).toContain("view 1");
+    expect(preference(rx(0.2), rx(0), 4).message).toContain("view 2");
+  });
   it("detects small and severe differences", () => {
     expect(preference(rx(0), rx(0.09), 4).preference).toBe("equal");
     expect(preference(rx(0.1), rx(0), 4).strength).toBe("slight");

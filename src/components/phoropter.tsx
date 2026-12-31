@@ -90,6 +90,8 @@ function newId() {
 export function Phoropter() {
   const [options, configure] = useState(defaults);
   const [person, next] = useState(() => patient(newId()));
+  const help = useRef<HTMLDialogElement>(null);
+  const [starting, setStarting] = useState(true);
   const settings = useRef<HTMLDialogElement>(null);
   const [log, save] = useState<Event[]>([start]);
   const [replay, seek] = useState<number | null>(null);
@@ -111,6 +113,7 @@ export function Phoropter() {
   const v = vision(s, person, effort);
   const target = {
     ...initialTarget,
+    labels: !s.near && (!s.chart || s.chart === "letters" || s.chart === "landolt"),
     type: s.near ? "letters" : (s.chart ?? initialTarget.type),
     near: s.near,
   };
@@ -118,6 +121,7 @@ export function Phoropter() {
     return { elapsed: elapsed.current, fatigue };
   }
   function loadRet() {
+    setStarting(false);
     const end = loadPair(s, person.ret, true);
     if (JSON.stringify(end) === JSON.stringify(s)) return;
     edit("Set from ret", () => end);
@@ -139,6 +143,7 @@ export function Phoropter() {
   function reset(o: Options = options) {
     next(patient(newId(), o.category, undefined, o));
     configure(o);
+    setStarting(true);
     save([start]);
     seek(null);
     resetEffort();
@@ -150,7 +155,7 @@ export function Phoropter() {
     enlarge(false);
   }
   function answer() {
-    if (!v.image) return "I can’t see anything.";
+    if (!v.image) return "";
     if (v.prism) {
       const choice = preference(v.views.L, v.views.R, person.pupil).preference;
       return choice === "first"
@@ -166,6 +171,20 @@ export function Phoropter() {
     return preference(before.image, v.image, person.pupil).message;
   }
   const response = locked || current.reply ? "" : answer();
+  const compared = current.reply ? log[(replay ?? log.length - 1) - 1] : current;
+  const views =
+    !s.near && !v.prism && compared?.compare
+      ? compared.compare === "row"
+        ? `View 1 = ${other(active)} · View 2 = ${active}`
+        : "View 1 = before flip · View 2 = after flip"
+      : "";
+  const prompt = motion.running
+    ? "Setting the retinoscopy lenses…"
+    : !v.image
+      ? "Both eyes are occluded. Turn one auxiliary dial to O."
+      : response
+        ? views || "Ready to ask the patient."
+        : "Switch A/B or flip the JCC on an open eye to compare two views.";
   useLayoutEffect(() => {
     function stop(e: WheelEvent) {
       if (
@@ -209,6 +228,7 @@ export function Phoropter() {
             >
               <Settings2 size={19} />
             </button>
+            <button onClick={() => help.current?.showModal()}>Quick guide</button>
             <div className="flex-1" />
             <button
               aria-pressed={s.near}
@@ -216,10 +236,13 @@ export function Phoropter() {
             >
               {s.near ? "40 cm" : "Distance"}
             </button>
-            <button onClick={loadRet}>Set from ret</button>
-            {person.habitual && (
+            {starting && <button onClick={loadRet}>Set from ret</button>}
+            {starting && person.habitual && (
               <button
-                onClick={() => edit("Habitual Rx", (b) => loadPair(b, person.habitual!, false))}
+                onClick={() => {
+                  setStarting(false);
+                  edit("Habitual Rx", (b) => loadPair(b, person.habitual!, false));
+                }}
               >
                 Habitual Rx
               </button>
@@ -229,6 +252,34 @@ export function Phoropter() {
               Next patient
             </button>
           </header>
+          <dialog ref={help} className="quick-guide" aria-labelledby="guide-title">
+            <h2 id="guide-title">Your first comparison</h2>
+            <ol>
+              <li>
+                Start at plano or load one starting prescription. After <b>Set from ret</b>, turn
+                RET back to O to remove the working-distance lenses.
+              </li>
+              <li>
+                Set the fellow eye to OC and leave the eye you’re testing on O. Turn the sphere dial
+                one step. The previous prescription moves to the other row.
+              </li>
+              <li>
+                Press <b>A/B</b>. The view you just left is View 1. The new view is View 2. Press{" "}
+                <b>Ask patient</b> and use the row labels to interpret the reply.
+              </li>
+              <li>
+                For Jackson cross cylinder (JCC), swing it in and flip it on the open eye. Compare
+                the views before and after the flip.
+              </li>
+            </ol>
+            <p>
+              Open Patient view for the chart, History to replay a step or Review refraction to
+              check your work.
+            </p>
+            <button className="primary" onClick={() => help.current?.close()}>
+              Got it
+            </button>
+          </dialog>
           <PatientOptions dialog={settings} options={options} apply={reset} />
           <Mechanics state={s} edit={edit} />
           <section className="console">
@@ -258,17 +309,36 @@ export function Phoropter() {
             </button>
             <button
               className="primary"
-              disabled={!response || !!current.reply}
-              onClick={() =>
-                save([...log, { state: s, label: "Ask patient", reply: response, ...stamp() }])
-              }
+              aria-describedby="comparison-status"
+              disabled={!response}
+              onClick={() => {
+                setStarting(false);
+                save([
+                  ...log,
+                  { state: s, label: views || "Ask patient", reply: response, ...stamp() },
+                ]);
+              }}
             >
               <MessageCircle size={18} />
               Ask patient
             </button>
           </section>
         </div>
-        <output aria-live="polite">{current.reply}</output>
+        <output id="comparison-status" aria-live="polite">
+          {current.reply ? (
+            <>
+              {views && <span>{views} · </span>}
+              {current.reply}{" "}
+              {replay === null && (
+                <span>
+                  {s.near || v.prism ? "Adjust lenses to ask again." : "Switch A/B or flip again."}
+                </span>
+              )}
+            </>
+          ) : (
+            prompt
+          )}
+        </output>
         <details>
           <summary>Patient view</summary>
           <div className="chart-bar">

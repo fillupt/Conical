@@ -321,3 +321,42 @@ html {
 .review article p {
   margin-top: 0.45em;
 }
+
+.scope-desk button.primary:disabled {
+  background: #252d35;
+  color: #b1bdc6;
+  border-color: #45525c;
+  opacity: 1;
+  cursor: not-allowed;
+}
+.scope-desk output span {
+  color: #bdc9d0;
+}
+.scope-desk .quick-guide {
+  margin: auto;
+  width: min(35rem, 94vw);
+  background: #151e26;
+  color: #eef5f4;
+  border-radius: 14px;
+  padding: 1.5rem;
+  font-size: 1rem;
+}
+.quick-guide h2 {
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+.quick-guide ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+.quick-guide li,
+.quick-guide p {
+  margin: 0.8em 0;
+}
+@media (max-width: 900px) {
+  .scope-desk header {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 0.35em;
+  }
+}
