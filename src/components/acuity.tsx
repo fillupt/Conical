@@ -1,10 +1,11 @@
-import { useState, useRef, type RefObject } from "react";
+import { useState, useRef, type ReactNode, type RefObject } from "react";
 import { label, type Target } from "@/lib/targets";
 import type { Reading } from "@/lib/acuity";
 import { PatientView } from "./patient-view";
 
 const sharp = { sphere: 0, cylinder: 0, axis: 180 };
 export function Acuity({
+  preview,
   attempt,
   dialog,
   target,
@@ -13,6 +14,7 @@ export function Acuity({
   present,
   record,
 }: {
+  preview: ReactNode;
   attempt: number;
   dialog: RefObject<HTMLDialogElement | null>;
   target: Target;
@@ -43,6 +45,12 @@ export function Acuity({
         <div>
           <p>“What’s the smallest line you can read?”</p>
           <blockquote aria-live="polite">{reading?.reply}</blockquote>
+          {reading && (
+            <figure className="va-inset">
+              {preview}
+              <figcaption>Simulated patient view</figcaption>
+            </figure>
+          )}
           <div className="va-controls">
             <label>
               {target.single ? "Line" : "Chart bottom"}{" "}

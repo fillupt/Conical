@@ -482,7 +482,84 @@ html {
   cursor: pointer;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .jcc-slider, .jcc-rotor {
+  .jcc-slider,
+  .jcc-rotor {
     transition: transform 180ms ease-in-out;
+  }
+}
+.scope-desk .near-toggle span {
+  width: 2.3em;
+  height: 1.32em;
+  padding: 0.16em;
+  border-radius: 1em;
+  background: #52616d;
+}
+.near-toggle span::before {
+  content: "";
+  display: block;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  background: white;
+}
+.scope-desk .near-toggle[aria-checked="true"] span {
+  background: #8de4cd;
+}
+.near-toggle[aria-checked="true"] span::before {
+  transform: translateX(0.98em);
+  background: #0c2823;
+}
+.scope-desk .patient-inset {
+  display: grid;
+  flex: none;
+  width: clamp(96px, 10vw, 138px);
+  grid-template-columns: minmax(0, 1fr);
+  padding: 4px;
+  gap: 3px;
+  overflow: hidden;
+}
+.patient-inset small {
+  font-size: 12px;
+  line-height: 1.25;
+  color: #caf6ef;
+}
+.patient-inset .duo {
+  font-size: 11px;
+}
+.patient-inset .duo span {
+  padding: 1.4em 0;
+}
+.va-inset {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  color: #caf6ef;
+  margin: 0.6em 0;
+}
+.va-inset .chart {
+  width: 46%;
+  flex: none;
+}
+@media (max-width: 1190px) {
+  .console {
+    flex-wrap: wrap;
+  }
+  .scope-desk .reading {
+    font-size: 1em;
+    padding-inline: 0.25em;
+  }
+  .reading > span {
+    gap: 0.3ch;
+  }
+  .console button {
+    padding-inline: 0.45em;
+  }
+}
+@media (max-height: 640px) {
+  .scope-desk .patient-inset {
+    width: 86px;
+  }
+  .patient-inset small {
+    font-size: 10px;
   }
 }

@@ -383,7 +383,7 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
               />
             )}
             <text y="6" fontSize="19" fill="#ceeef2">
-              {["", "", "RET", e === "R" ? "6Δ BU" : "6Δ BD", "±0.50"][aux]}
+              {["", "", "RET", "6Δ BU", "±0.50"][aux]}
             </text>
           </>
         )}

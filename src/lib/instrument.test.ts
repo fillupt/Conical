@@ -172,3 +172,25 @@ describe("patient settings and effort", () => {
     expect(retFrame(s, end, 1)).toEqual(end);
   });
 });
+
+describe("near targets and monocular base-up prism", () => {
+  const p = patient(360531);
+  it("shows crossed lines only for near with a fixed cross cylinder", () => {
+    const near = { ...initial, near: true };
+    const right = turn(near, "R", "aux", 4);
+    const both = turn(right, "L", "aux", 4);
+    expect(vision(near, p).crossGrid).toBe(false);
+    expect(vision(right, p).crossGrid).toBe(true);
+    expect(vision(both, p).crossGrid).toBe(true);
+    expect(vision({ ...both, near: false }, p).crossGrid).toBe(false);
+    expect(vision(turn(right, "R", "aux", 1), p).crossGrid).toBe(false);
+  });
+  it("places the prism eye below and transfers the prism between eyes", () => {
+    const right = turn(initial, "R", "aux", 3);
+    expect(vision(right, p)).toMatchObject({ prism: true, top: "L", bottom: "R" });
+    const left = turn(right, "L", "aux", 3);
+    expect(left.R.aux).toBe(0);
+    expect(vision(left, p)).toMatchObject({ prism: true, top: "R", bottom: "L" });
+    expect(vision(turn(left, "R", "aux", 1), p).prism).toBe(false);
+  });
+});

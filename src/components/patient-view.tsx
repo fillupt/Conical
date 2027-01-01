@@ -97,7 +97,9 @@ export function PatientView({
         width={width}
         height={height}
         role="img"
-        aria-label={"Simulated retinal image · " + target.type}
+        aria-label={
+          "Simulated retinal image · " + (target.crossGrid ? "crossed lines" : target.type)
+        }
       />
       <svg viewBox="0 0 720 480" aria-hidden>
         {chart.labels.map((l) => (

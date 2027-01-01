@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useMemo, useLayoutEffect, useRef, useState } from "react";
 import {
   RotateCw,
   Settings2,
@@ -104,6 +104,7 @@ export function Phoropter() {
   const [log, save] = useState<Event[]>([start]);
   const [replay, seek] = useState<number | null>(null);
   const [review, freeze] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [large, enlarge] = useState(false);
   const motion = useRetMotion();
   const locked = motion.running || replay !== null || review;
@@ -137,14 +138,19 @@ export function Phoropter() {
   );
   const effort = replay === null ? fatigue : (current.fatigue ?? 0);
   const v = vision(s, person, effort);
-  const target = {
-    ...initialTarget,
-    seed: person.id,
-    ...(s.chart === "letters" ? s.chartSettings : undefined),
-    labels: !s.near && (!s.chart || s.chart === "letters" || s.chart === "landolt"),
-    type: s.near ? "letters" : (s.chart ?? initialTarget.type),
-    near: s.near,
-  };
+  const type = s.near || v.prism ? "letters" : (s.chart ?? initialTarget.type);
+  const target = useMemo<Target>(
+    () => ({
+      ...initialTarget,
+      seed: person.id,
+      ...(type === "letters" ? s.chartSettings : undefined),
+      labels: !v.crossGrid && (type === "letters" || type === "landolt"),
+      type,
+      crossGrid: v.crossGrid,
+    }),
+    [type, s.chartSettings, person.id, v.crossGrid],
+  );
+  const detailView = useRef<HTMLDetailsElement>(null);
   function stamp() {
     return { elapsed: elapsed.current, fatigue };
   }
@@ -250,19 +256,43 @@ export function Phoropter() {
   const presentation = current.presentation ?? step;
   const compared = log[presentation];
   const duo = s.duo && !s.near && !v.prism;
-  const special = s.near || v.prism || duo;
+  const preview = (
+    <>
+      {" "}
+      {!v.image ? (
+        <div className="aspect-[3/2] bg-black" />
+      ) : duo ? (
+        <div className="duo" aria-label="Duochrome">
+          <span>
+            O H K<br />N C D
+          </span>
+          <span>
+            O H K<br />N C D
+          </span>
+        </div>
+      ) : v.prism ? (
+        <div className="mx-auto w-1/2 grid" style={{ gap: "0.5em" }}>
+          <PatientView target={target} rx={v.views[v.top]} pupil={person.pupil} />
+          <PatientView target={target} rx={v.views[v.bottom]} pupil={person.pupil} />
+        </div>
+      ) : (
+        <PatientView target={target} rx={v.image} pupil={person.pupil} />
+      )}
+    </>
+  );
+  const special = v.crossGrid || v.prism || duo;
   const bothOpen = eye === "Both";
   function answer() {
     if (!v.image) return "";
     if (v.prism) {
-      const choice = preference(v.views.L, v.views.R, person.pupil).preference;
+      const choice = preference(v.views[v.top], v.views[v.bottom], person.pupil).preference;
       return choice === "first"
         ? "Top clearer."
         : choice === "second"
           ? "Bottom clearer."
           : "Same.";
     }
-    if (s.near) return gridReply(v.image, person.pupil);
+    if (v.crossGrid) return gridReply(v.image, person.pupil);
     if (bothOpen) return "";
     if (duo) return duochrome(v.image);
     if (!compared.compare) return "";
@@ -290,16 +320,18 @@ export function Phoropter() {
     : !v.image
       ? "Both eyes are occluded. Turn one auxiliary dial to O."
       : v.prism
-        ? "Which is clearer, top (L) or bottom (R)?"
-        : s.near
+        ? `Which is clearer, top (${v.top}) or bottom (${v.bottom})?`
+        : v.crossGrid
           ? "Which lines are clearer, horizontal or vertical?"
-          : bothOpen
-            ? "Occlude the fellow eye (OC) for monocular comparison."
-            : duo
-              ? "Are the letters clearer on red or green?"
-              : response
-                ? views || "Ready to ask the patient."
-                : "Switch A/B or flip the JCC on an open eye to compare two views.";
+          : s.near && !response
+            ? "Select ±.50 for the crossed lines. Turn Near target off for distance acuity."
+            : bothOpen
+              ? "Occlude the fellow eye (OC) for monocular comparison."
+              : duo
+                ? "Are the letters clearer on red or green?"
+                : response
+                  ? views || "Ready to ask the patient."
+                  : "Switch A/B or flip the JCC on an open eye to compare two views.";
   useLayoutEffect(() => {
     function stop(e: WheelEvent) {
       if (
@@ -346,12 +378,20 @@ export function Phoropter() {
             <button onClick={() => help.current?.showModal()}>Quick guide</button>
             <div className="flex-1" />
             <button
-              aria-pressed={s.near}
+              role="switch"
+              aria-label="Near target"
+              aria-checked={s.near}
+              className="near-toggle"
               onClick={() =>
-                edit(s.near ? "Distance" : "40 cm", (b) => ({ ...b, duo: false, near: !b.near }))
+                edit(s.near ? "Distance" : "40 cm", (b) => ({
+                  ...b,
+                  chart: "letters",
+                  duo: false,
+                  near: !b.near,
+                }))
               }
             >
-              {s.near ? "40 cm → Distance" : "Distance → 40 cm"}
+              Near target <span aria-hidden="true" /> {s.near ? "On · 40 cm" : "Off"}
             </button>
             {starting && <button onClick={loadRet}>Set from ret</button>}
             {starting && person.habitual && (
@@ -385,6 +425,31 @@ export function Phoropter() {
             </strong>
           )}
           <section className="console">
+            <button
+              className="patient-inset"
+              aria-label="Expand patient view"
+              onClick={() => {
+                if (detailView.current) {
+                  detailView.current.open = true;
+                  detailView.current.scrollIntoView({ block: "start" });
+                }
+              }}
+            >
+              {preview}
+              <small>
+                {!v.image
+                  ? "Occluded"
+                  : v.prism
+                    ? "6Δ BU · " + v.bottom
+                    : v.crossGrid
+                      ? "40 cm · Cross"
+                      : s.near
+                        ? "40 cm · Letters"
+                        : duo
+                          ? "Duochrome"
+                          : "Patient view"}
+              </small>
+            </button>
             <div>
               {(["A", "B"] as const).map((row) => (
                 <button
@@ -434,8 +499,8 @@ export function Phoropter() {
                     label:
                       (current.reply ? "Repeat · " : "") +
                       (v.prism
-                        ? "Balance · top L / bottom R"
-                        : s.near
+                        ? `Balance · top ${v.top} / bottom ${v.bottom}`
+                        : v.crossGrid
                           ? "Near grid"
                           : duo
                             ? "Duochrome"
@@ -471,6 +536,7 @@ export function Phoropter() {
             </button>
           </section>
           <Acuity
+            preview={preview}
             attempt={log.length}
             dialog={acuity}
             eye={eye}
@@ -507,21 +573,6 @@ export function Phoropter() {
         <div className="chart-bar">
           {!review && (
             <button
-              disabled={locked || s.near}
-              onClick={() =>
-                edit("Balance", (b) => ({
-                  ...b,
-                  duo: false,
-                  R: { ...b.R, aux: 3, arm: { ...b.R.arm, in: false } },
-                  L: { ...b.L, aux: 3, arm: { ...b.L.arm, in: false } },
-                }))
-              }
-            >
-              Balance · 6Δ both eyes
-            </button>
-          )}
-          {!review && (
-            <button
               disabled={locked}
               onClick={() =>
                 edit("Clear auxiliaries", (b) => ({
@@ -545,14 +596,15 @@ export function Phoropter() {
             </button>
           )}
         </div>
-        <details>
+        <details ref={detailView} onToggle={(event) => setExpanded(event.currentTarget.open)}>
           <summary>Patient view</summary>
           <div className="chart-bar">
             {!s.near &&
+              !v.prism &&
               (["letters", "landolt", "dots", "Duochrome"] as const).map((t) => (
                 <button
                   key={t}
-                  disabled={locked || (t === "Duochrome" && v.prism)}
+                  disabled={locked}
                   aria-pressed={t === "Duochrome" ? !!duo : !duo && target.type === t}
                   onClick={() =>
                     edit(t, (b) =>
@@ -566,28 +618,7 @@ export function Phoropter() {
             <button onClick={() => enlarge(!large)}>{large ? "Reduce" : "Enlarge"}</button>
           </div>
           <div className="view" style={{ maxWidth: large ? "100%" : undefined }}>
-            {!v.image ? (
-              <div className="aspect-[3/2] bg-black" />
-            ) : duo ? (
-              <div className="duo" aria-label="Duochrome">
-                <span>
-                  O H K<br />N C D
-                </span>
-                <span>
-                  O H K<br />N C D
-                </span>
-              </div>
-            ) : v.prism ? (
-              <div
-                className="mx-auto w-1/2 grid"
-                style={{ gap: s.R.aux === 3 && s.L.aux === 3 ? "6em" : "1em" }}
-              >
-                <PatientView target={target} rx={v.views.L} pupil={person.pupil} />
-                <PatientView target={target} rx={v.views.R} pupil={person.pupil} />
-              </div>
-            ) : (
-              <PatientView target={target} rx={v.image} pupil={person.pupil} />
-            )}
+            {expanded && preview}
           </div>
         </details>
         {review && (

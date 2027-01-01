@@ -32,13 +32,15 @@ export function Routine() {
           the prescription. Repeat for the other eye.
         </li>
         <li>
-          <b>Balance.</b> If monocular acuities are similar, open both eyes, fog equally and choose
-          Balance. Compare top (L) and bottom (R). Add +0.25 D to the clearer eye and repeat as
-          appropriate. Clear both prisms and refine sphere binocularly.
+          <b>Balance.</b> With similar monocular acuities, open both eyes, fog equally and set one
+          auxiliary dial to 6Δ BU. The prism eye sees the lower image. Ask which is clearer. Add
+          +0.25 D to the clearer eye and repeat as appropriate. Clear the prism and refine sphere
+          binocularly.
         </li>
         <li>
-          <b>Near.</b> Switch to 40 cm, select ±.50 in both eyes and ask about the grid. Adjust ADD
-          in 0.25 D steps towards equality. Clear both auxiliary lenses and return to distance.
+          <b>Near.</b> Switch Near target on for 40 cm. Select ±.50 in both eyes for crossed lines.
+          Check the patient inset and ask about horizontal and vertical clarity. Adjust ADD in 0.25
+          D steps towards equality. Clear both auxiliary lenses and return to distance.
         </li>
         <li>
           <b>Finish.</b> Check the active row and use Finish &amp; review to lock your result.

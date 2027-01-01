@@ -1,7 +1,7 @@
 export type TargetType = "letters" | "dots" | "fan" | "landolt";
 export type Target = {
   type: TargetType;
-  near?: boolean;
+  crossGrid?: boolean;
   level: number;
   single: boolean;
   seed: number;
@@ -96,10 +96,10 @@ export function targetSource(t: Target) {
   const rows = t.type === "letters" ? letterRows(t) : [];
   const labels: { text: string; x: number; y: number }[] = [];
   const ppm = chartScale(t);
-  if (t.near) {
-    for (let i = -5; i <= 5; i++) {
-      ctx.fillRect(80, 240 + 20 * i - 3, 220, 6);
-      ctx.fillRect(530 + 20 * i - 3, 130, 6, 220);
+  if (t.crossGrid) {
+    for (let i = -2; i <= 2; i++) {
+      ctx.fillRect(180, 240 + 20 * i - 3, 360, 6);
+      ctx.fillRect(360 + 20 * i - 3, 60, 6, 360);
     }
   } else if (t.type === "fan") {
     for (let i = 0; i < 12; i++) {

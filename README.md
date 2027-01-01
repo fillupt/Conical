@@ -9,7 +9,7 @@ A browser-based refraction simulator. Open it in landscape. Each session starts 
 3. Press **A/B** to present the other row, then **Compare views**. View 1 is the row you left and View 2 is the row you switched to. Switching B to A makes A View 2.
 4. Select the preferred row, refine and compare again. For JCC, swing in the cross cylinder and flip it on the open eye. View 1 is before the flip and View 2 is after it.
 
-**Patient view** shows the simulated chart with logMAR and metric acuity labels. Prism comparisons use top and bottom. At 40 cm the patient describes the grid. Open **History** to replay a presentation. **Ask again** repeats the same comparison. Confirm **Finish & review** to lock the active row and reveal the score, advice and **Optics**. **Next patient** resets the instrument and history.
+**Patient view** shows the simulated chart with logMAR and metric acuity labels. Prism comparisons use top and bottom. The inset shows the simulated image. Select it for a larger view. During chart reading, compare the inset with the sharp examiner chart. Open **History** to replay a presentation. **Ask again** repeats the same comparison. Confirm **Finish & review** to lock the active row and reveal the score, advice and **Optics**. **Next patient** resets the instrument and history.
 
 ## Distance acuity
 
@@ -21,7 +21,9 @@ Use **Single line** to test a particular size, **Full chart** for five rows, or 
 
 Fog with plus, refine sphere and then assess JCC axis and power. Red marks the minus-cylinder axis (the JCC’s positive-power meridian). Turn the axis towards preferred red. In power mode, if red at the trial axis is preferred, increase minus cylinder. Compensate each −0.50 D cylinder change with +0.25 D sphere. At zero cylinder the trial axis has no optical effect.
 
-Recheck sphere and use **Duochrome** in Patient view. The illustrative response uses the sign of accommodated residual spherical equivalent with a ±0.125 D equality band. Red suggests trying more minus and green more plus. Check acuity again. Use **Balance** for binocular prism separation, then clear the prisms and check the near add at 40 cm. See Quick guide for details.
+Recheck sphere and use **Duochrome** in Patient view. The illustrative response uses the sign of accommodated residual spherical equivalent with a ±0.125 D equality band. Red suggests trying more minus and green more plus. Check acuity again. Set one auxiliary dial to **6Δ BU** with both eyes open. The prism eye sees the lower image. Selecting the prism on the other eye transfers it. Clear the prism before near testing.
+
+Switch **Near target** on for 40 cm. The letters retain the distance chart’s angular sizing. Selecting ±.50 in either eye displays crossed lines. Use ±.50 in both eyes for binocular testing, then clear both to restore letters. Switch Near target off to return to distance. See Quick guide for details.
 
 Distance accuracy starts at 100 per eye. Deduct 50 points per dioptre of RMS residual principal power, round to the nearest point and floor at zero. The overall result averages both eyes. Technique counts and near add are separate teaching feedback. This is an unvalidated practice score.
 

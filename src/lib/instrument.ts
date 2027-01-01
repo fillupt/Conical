@@ -56,7 +56,16 @@ export function setPair(s: Instrument, p: Pair): Instrument {
 export function turn(s: Instrument, e: Eye, d: Dial, n: number): Instrument {
   const p = s.rows[s.active],
     rx = p[e];
-  if (d === "aux") return { ...s, [e]: { ...s[e], aux: wrap(s[e].aux + n, 5) } };
+  if (d === "aux") {
+    const aux = wrap(s[e].aux + n, 5);
+    const fellow = e === "R" ? "L" : "R";
+    // One dissociating prism. Moving it leaves the previous eye open.
+    return {
+      ...s,
+      [e]: { ...s[e], aux },
+      [fellow]: aux === 3 && s[fellow].aux === 3 ? { ...s[fellow], aux: 0 } : s[fellow],
+    };
+  }
   if (d === "add") return setPair(s, { ...p, add: clamp(p.add + n / 4, 0, 4) });
   const change =
     d === "axis"
@@ -300,6 +309,10 @@ export function vision(s: Instrument, p: Patient, fatigue = 0) {
     );
   }
   const open = eyes.filter((e) => s[e].aux !== 1);
+  // Base-up prism displaces the perceived chart downwards.
+  const bottom: Eye = s.R.aux === 3 ? "R" : "L";
+  const top: Eye = bottom === "R" ? "L" : "R";
+  const prism = open.length === 2 && s[bottom].aux === 3;
   const raw = { R: relaxed("R"), L: relaxed("L") };
   const demand = open.length
     ? clamp(Math.min(...open.map((e) => sphericalEquivalent(raw[e]))), 0, Infinity)
@@ -317,7 +330,10 @@ export function vision(s: Instrument, p: Patient, fatigue = 0) {
     accommodation,
     best,
     image: best ? views[best] : null,
-    prism: open.length === 2 && open.some((e) => s[e].aux === 3),
+    prism,
+    top,
+    bottom,
+    crossGrid: s.near && !prism && open.some((e) => s[e].aux === 4),
   };
 }
 
