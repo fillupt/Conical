@@ -11,7 +11,6 @@ import {
   adjust,
   gridReply,
   defaults,
-  retFrame,
   type Options,
   eyes,
   loadPair,
@@ -24,8 +23,10 @@ import {
   type Pair,
   type Row,
 } from "@/lib/instrument";
-import { formatD, formatRx, padAxis, sturmOf } from "@/lib/optics";
+import { plusMeridian, formatD, formatRx, padAxis, sturmOf } from "@/lib/optics";
 import { preference } from "@/lib/preference";
+import { Routine } from "./routine";
+import { duochrome } from "@/lib/clinical";
 import { Acuity } from "./acuity";
 import { readChart } from "@/lib/acuity";
 import { initialTarget, type Target } from "@/lib/targets";
@@ -74,7 +75,11 @@ function Readout({ pair, prev }: { pair: Pair; prev?: Pair }) {
           <b>{e}</b>
           {(["sphere", "cylinder", "axis"] as const).map((d) => (
             <span key={d} className={prev && pair[e][d] !== prev[e][d] ? "change" : ""}>
-              {d === "axis" ? padAxis(pair[e][d]) + "°" : formatD(pair[e][d])}
+              {d === "axis"
+                ? pair[e].cylinder
+                  ? padAxis(pair[e][d]) + "°"
+                  : "—"
+                : formatD(pair[e][d])}
             </span>
           ))}
         </span>
@@ -101,11 +106,29 @@ export function Phoropter() {
   const [review, freeze] = useState(false);
   const [large, enlarge] = useState(false);
   const motion = useRetMotion();
-  const locked = motion.running || replay !== null;
+  const locked = motion.running || replay !== null || review;
+  const [notice, notify] = useState("");
+  const report = useRef<HTMLDivElement>(null);
+  const firstSwap = useRef(true);
+  const step = replay ?? log.length - 1;
+  const past = log.slice(0, step + 1).reverse();
+  const lastReply = past.find((t) => t.reply || t.reading);
+  const lastVA = past.find((t) => t.reading?.record)?.reading;
+  function finish() {
+    if (
+      locked ||
+      !window.confirm(
+        "Lock row " +
+          s.active +
+          " as your final prescription and reveal the results? You can replay this attempt but cannot edit it.",
+      )
+    )
+      return;
+    freeze(true);
+    requestAnimationFrame(() => report.current?.scrollIntoView());
+  }
   const current = log[replay ?? log.length - 1];
-  const s = motion.running
-    ? retFrame(log.at(-2)!.state, current.state, motion.progress)
-    : current.state;
+  const s = current.state;
   const { active, rows } = s;
   const { fatigue, elapsed, resetEffort } = useEffort(
     person,
@@ -133,11 +156,43 @@ export function Phoropter() {
       : v.prism
         ? "Remove the prism to read one chart."
         : "";
+  const bothRet = s.R.aux === 2 && s.L.aux === 2;
+  const warnings = eyes.flatMap((e) => {
+    const { aux, arm } = s[e];
+    if (aux === 1)
+      return arm.in
+        ? [e + " is occluded with JCC still in. Swing it out before switching eyes."]
+        : [];
+    const msgs = [];
+    if (aux === 2 && (!bothRet || e === "R"))
+      msgs.push(
+        (bothRet ? "Both eyes" : e) + " · RET +1.50 D. Clear to O before subjective testing.",
+      );
+    if (aux === 3) msgs.push(e + " prism in. Clear to O for acuity.");
+    if (aux === 4 && !s.near) msgs.push(e + " fixed cross cylinder in. Clear to O for acuity.");
+    if (arm.in)
+      msgs.push(
+        e +
+          " JCC in · red = minus-cylinder axis " +
+          padAxis(plusMeridian(rows[active][e].axis, arm.mode, arm.flip)) +
+          "°." +
+          (rows[active][e].cylinder === 0
+            ? " No cylinder. Introduce trial cylinder at a chosen axis or swing out the JCC."
+            : ""),
+      );
+    return msgs;
+  });
   function present(t: Target) {
     if (locked || unavailable || !v.image) return;
     const { seed, level, single } = t;
     const reading = readChart(t, v.image, person.pupil, person.id, eye);
-    const state: Instrument = { ...s, chart: "letters", chartSettings: { seed, level, single } };
+    notify("");
+    const state: Instrument = {
+      ...s,
+      duo: false,
+      chart: "letters",
+      chartSettings: { seed, level, single },
+    };
     save([...log, { state, reading, label: "Read chart · " + eye, ...stamp() }]);
   }
   function loadRet() {
@@ -155,12 +210,30 @@ export function Phoropter() {
   ) {
     if (locked) return;
     const event = { label, group, compare, ...stamp() };
+    const swapped = apply(s).rows !== s.rows;
+    const hint =
+      swapped && firstSwap.current && label !== "Set from ret" && label !== "Habitual Rx";
+    if (hint) firstSwap.current = false;
+    notify(
+      hint
+        ? "The previous prescription moved to row " + other(active) + ". Switch A/B to compare."
+        : "",
+    );
+
     save((events) => adjust(events, event, apply));
   }
   function recall(row: Row) {
     if (row !== active) edit("Switch to " + row, (b) => ({ ...b, active: row }), undefined, "row");
   }
   function reset(o: Options = options) {
+    if (
+      !review &&
+      log.length > 1 &&
+      !window.confirm("Discard this attempt and start a new patient?")
+    )
+      return;
+    notify("");
+    firstSwap.current = true;
     next(patient(newId(), o.category, undefined, o));
     configure(o);
     setStarting(true);
@@ -174,6 +247,11 @@ export function Phoropter() {
     freeze(false);
     enlarge(false);
   }
+  const presentation = current.presentation ?? step;
+  const compared = log[presentation];
+  const duo = s.duo && !s.near && !v.prism;
+  const special = s.near || v.prism || duo;
+  const bothOpen = eye === "Both";
   function answer() {
     if (!v.image) return "";
     if (v.prism) {
@@ -185,26 +263,43 @@ export function Phoropter() {
           : "Same.";
     }
     if (s.near) return gridReply(v.image, person.pupil);
-    if (!current.compare) return "";
-    const before = vision(log.at(-2)!.state, person, current.fatigue);
+    if (bothOpen) return "";
+    if (duo) return duochrome(v.image);
+    if (!compared.compare) return "";
+    const before = vision(log[presentation - 1].state, person, effort);
     if (!before.image) return "";
     return preference(before.image, v.image, person.pupil).message;
   }
-  const response = locked || current.reply ? "" : answer();
-  const compared = current.reply ? log[(replay ?? log.length - 1) - 1] : current;
+  const response = locked || bothRet ? "" : answer();
   const views =
-    !s.near && !v.prism && compared?.compare
+    !special && compared?.compare
       ? compared.compare === "row"
         ? `View 1 = ${other(active)} · View 2 = ${active}`
-        : "View 1 = before flip · View 2 = after flip"
+        : eyes
+            .filter((e) => s[e].arm.in && s[e].aux !== 1)
+            .map((e) => {
+              const arm = s[e].arm;
+              const red = (f: 0 | 1) =>
+                padAxis(plusMeridian(rows[active][e].axis, arm.mode, f)) + "°";
+              return "JCC red · View 1 = " + red(arm.flip ? 0 : 1) + " · View 2 = " + red(arm.flip);
+            })
+            .join(" ")
       : "";
   const prompt = motion.running
-    ? "Setting the retinoscopy lenses…"
+    ? "Setting retinoscopy · occlusion removed · both eyes open · fitting RET +1.50 D."
     : !v.image
       ? "Both eyes are occluded. Turn one auxiliary dial to O."
-      : response
-        ? views || "Ready to ask the patient."
-        : "Switch A/B or flip the JCC on an open eye to compare two views.";
+      : v.prism
+        ? "Which is clearer, top (L) or bottom (R)?"
+        : s.near
+          ? "Which lines are clearer, horizontal or vertical?"
+          : bothOpen
+            ? "Occlude the fellow eye (OC) for monocular comparison."
+            : duo
+              ? "Are the letters clearer on red or green?"
+              : response
+                ? views || "Ready to ask the patient."
+                : "Switch A/B or flip the JCC on an open eye to compare two views.";
   useLayoutEffect(() => {
     function stop(e: WheelEvent) {
       if (
@@ -252,9 +347,11 @@ export function Phoropter() {
             <div className="flex-1" />
             <button
               aria-pressed={s.near}
-              onClick={() => edit(s.near ? "Distance" : "40 cm", (b) => ({ ...b, near: !b.near }))}
+              onClick={() =>
+                edit(s.near ? "Distance" : "40 cm", (b) => ({ ...b, duo: false, near: !b.near }))
+              }
             >
-              {s.near ? "40 cm" : "Distance"}
+              {s.near ? "40 cm → Distance" : "Distance → 40 cm"}
             </button>
             {starting && <button onClick={loadRet}>Set from ret</button>}
             {starting && person.habitual && (
@@ -267,46 +364,26 @@ export function Phoropter() {
                 Habitual Rx
               </button>
             )}
-            <button className="primary" onClick={() => reset()}>
-              <UserRoundPlus size={17} />
-              Next patient
-            </button>
+            {!review && (
+              <button className="primary" onClick={() => reset()}>
+                <UserRoundPlus size={17} />
+                Next patient
+              </button>
+            )}
           </header>
           <dialog ref={help} className="quick-guide" aria-labelledby="guide-title">
-            <h2 id="guide-title">Your first comparison</h2>
-            <ol>
-              <li>
-                Start at plano or load one starting prescription. After <b>Set from ret</b>, turn
-                RET back to O to remove the working-distance lenses.
-              </li>
-              <li>
-                Set the fellow eye to OC and leave the eye you’re testing on O. Turn the sphere dial
-                one step. The previous prescription moves to the other row.
-              </li>
-              <li>
-                Press <b>A/B</b>. The view you just left is View 1. The new view is View 2. Press{" "}
-                <b>Compare views</b> and use the row labels to interpret the reply.
-              </li>
-              <li>
-                For Jackson cross cylinder (JCC), swing it in and flip it on the open eye. Compare
-                the views before and after the flip.
-              </li>
-            </ol>
-            <p>
-              Choose <b>Read chart</b> at distance. Match the spoken letters to the sharp chart,
-              then record the acuity yourself. Use a larger line if necessary, or shuffle for a
-              fresh reading.
-            </p>
-            <p>
-              Open Patient view for the simulated image, History to replay a step or Review
-              refraction to check your work.
-            </p>
+            <Routine />
             <button className="primary" onClick={() => help.current?.close()}>
               Got it
             </button>
           </dialog>
           <PatientOptions dialog={settings} options={options} apply={reset} />
           <Mechanics state={s} edit={edit} />
+          {motion.running && (
+            <strong role="status">
+              Setting retinoscopy · occlusion removed · both eyes open · fitting RET +1.50 D
+            </strong>
+          )}
           <section className="console">
             <div>
               {(["A", "B"] as const).map((row) => (
@@ -317,7 +394,14 @@ export function Phoropter() {
                   onClick={() => recall(row)}
                 >
                   <strong>{row}</strong>
-                  <Readout pair={rows[row]} prev={active === row ? rows[other(row)] : undefined} />
+                  {motion.running ? (
+                    "Setting…"
+                  ) : (
+                    <Readout
+                      pair={rows[row]}
+                      prev={active === row ? rows[other(row)] : undefined}
+                    />
+                  )}
                 </button>
               ))}
             </div>
@@ -325,10 +409,13 @@ export function Phoropter() {
               <ArrowLeftRight size={18} /> A/B
             </button>
             <button
-              title="Undo"
+              title={"Undo " + current.label}
               aria-label="Undo"
               disabled={log.length === 1}
-              onClick={() => save(log.slice(0, -1))}
+              onClick={() => {
+                notify("Undid " + current.label + ".");
+                save(log.slice(0, -1));
+              }}
             >
               <Undo2 size={18} />
             </button>
@@ -338,19 +425,39 @@ export function Phoropter() {
               disabled={!response}
               onClick={() => {
                 setStarting(false);
+                notify("");
                 save([
                   ...log,
-                  { state: s, label: views || "Ask patient", reply: response, ...stamp() },
+                  {
+                    state: s,
+                    presentation,
+                    label:
+                      (current.reply ? "Repeat · " : "") +
+                      (v.prism
+                        ? "Balance · top L / bottom R"
+                        : s.near
+                          ? "Near grid"
+                          : duo
+                            ? "Duochrome"
+                            : views),
+                    reply: response,
+                    ...stamp(),
+                  },
                 ]);
               }}
             >
               <MessageCircle size={18} />
-              {s.near || v.prism ? "Ask patient" : "Compare views"}
+              {current.reply ? "Ask again" : special ? "Ask patient" : "Compare views"}
             </button>
             <button
               disabled={!!unavailable}
               aria-describedby="comparison-status"
               onClick={() => {
+                if (
+                  warnings.length &&
+                  !window.confirm(warnings.join(" ") + " Read the chart with these settings?")
+                )
+                  return;
                 present({
                   ...target,
                   ...s.chartSettings,
@@ -364,6 +471,7 @@ export function Phoropter() {
             </button>
           </section>
           <Acuity
+            attempt={log.length}
             dialog={acuity}
             eye={eye}
             target={target}
@@ -379,37 +487,78 @@ export function Phoropter() {
           />
         </div>
         <output id="comparison-status" aria-live="polite">
-          {current.reading ? (
+          {!motion.running && current.label === "Set from ret" && (
+            <b>Occlusion removed · both eyes open. </b>
+          )}
+          {notice && !locked && <span>{notice} </span>}
+          {!motion.running && warnings.length > 0 && <strong>{warnings.join(" ")} </strong>}
+          {!locked && !bothRet && <span>{prompt} </span>}
+          {lastReply && (
             <>
-              {current.reading.eye} · {current.reading.reply}{" "}
-              {current.reading.record && <span>Recorded {current.reading.record}</span>}{" "}
-              {!locked && <span> Switch A/B or flip to compare.</span>}
+              Last response · {lastReply.label} · {lastReply.reply ?? lastReply.reading?.reply}{" "}
             </>
-          ) : current.reply ? (
+          )}
+          {lastVA && (
+            <b>
+              Recorded VA · {lastVA.eye} {lastVA.record}
+            </b>
+          )}
+        </output>
+        <div className="chart-bar">
+          {!review && (
+            <button
+              disabled={locked || s.near}
+              onClick={() =>
+                edit("Balance", (b) => ({
+                  ...b,
+                  duo: false,
+                  R: { ...b.R, aux: 3, arm: { ...b.R.arm, in: false } },
+                  L: { ...b.L, aux: 3, arm: { ...b.L.arm, in: false } },
+                }))
+              }
+            >
+              Balance · 6Δ both eyes
+            </button>
+          )}
+          {!review && (
+            <button
+              disabled={locked}
+              onClick={() =>
+                edit("Clear auxiliaries", (b) => ({
+                  ...b,
+                  R: { ...b.R, aux: 0 },
+                  L: { ...b.L, aux: 0 },
+                }))
+              }
+            >
+              Clear both to O
+            </button>
+          )}
+          {review ? (
             <>
-              {views && <span>{views} · </span>}
-              {current.reply}{" "}
-              {replay === null && (
-                <span>
-                  {s.near || v.prism ? "Adjust lenses to ask again." : "Switch A/B or flip again."}
-                </span>
-              )}
+              <b>Final row {log.at(-1)!.state.active} locked</b>
+              <button onClick={() => reset()}>Next patient</button>
             </>
           ) : (
-            prompt
+            <button disabled={locked} className="primary" onClick={finish}>
+              Finish &amp; review
+            </button>
           )}
-          {unavailable && v.image && <span> {unavailable}</span>}
-        </output>
+        </div>
         <details>
           <summary>Patient view</summary>
           <div className="chart-bar">
             {!s.near &&
-              (["letters", "landolt", "dots", "fan"] as const).map((t) => (
+              (["letters", "landolt", "dots", "Duochrome"] as const).map((t) => (
                 <button
                   key={t}
-                  disabled={locked}
-                  aria-pressed={target.type === t}
-                  onClick={() => edit(t, (b) => ({ ...b, chart: t }))}
+                  disabled={locked || (t === "Duochrome" && v.prism)}
+                  aria-pressed={t === "Duochrome" ? !!duo : !duo && target.type === t}
+                  onClick={() =>
+                    edit(t, (b) =>
+                      t === "Duochrome" ? { ...b, duo: true } : { ...b, duo: false, chart: t },
+                    )
+                  }
                 >
                   {t === "landolt" ? "Landolt C" : t}
                 </button>
@@ -419,6 +568,15 @@ export function Phoropter() {
           <div className="view" style={{ maxWidth: large ? "100%" : undefined }}>
             {!v.image ? (
               <div className="aspect-[3/2] bg-black" />
+            ) : duo ? (
+              <div className="duo" aria-label="Duochrome">
+                <span>
+                  O H K<br />N C D
+                </span>
+                <span>
+                  O H K<br />N C D
+                </span>
+              </div>
             ) : v.prism ? (
               <div
                 className="mx-auto w-1/2 grid"
@@ -432,26 +590,28 @@ export function Phoropter() {
             )}
           </div>
         </details>
-        <details>
-          <summary>Optics</summary>
-          <p>
-            Shared accommodation {formatD(v.accommodation)} D · Demand {formatD(v.demand)} D ·
-            Available {formatD(v.available)} D · Sustainable{" "}
-            {formatD(person.amplitude * person.sustainable)} D
-          </p>
-          <div className="grid grid-cols-2 gap-4">
-            {eyes.map((e) => (
-              <div key={e}>
-                {e} · {s[e].aux === 1 ? "Occluded" : formatRx(v.views[e])}
-                <SturmDiagram
-                  rx={v.views[e]}
-                  sturm={sturmOf(v.views[e])}
-                  ghost={sturmOf(v.raw[e])}
-                />
-              </div>
-            ))}
-          </div>
-        </details>
+        {review && (
+          <details>
+            <summary>Optics</summary>
+            <p>
+              Shared accommodation {formatD(v.accommodation)} D · Demand {formatD(v.demand)} D ·
+              Available {formatD(v.available)} D · Sustainable{" "}
+              {formatD(person.amplitude * person.sustainable)} D
+            </p>
+            <div className="grid grid-cols-2 gap-4">
+              {eyes.map((e) => (
+                <div key={e}>
+                  {e} · {s[e].aux === 1 ? "Occluded" : formatRx(v.views[e])}
+                  <SturmDiagram
+                    rx={v.views[e]}
+                    sturm={sturmOf(v.views[e])}
+                    ghost={sturmOf(v.raw[e])}
+                  />
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
         <details>
           <summary>History</summary>
           {log.map(({ label, state, elapsed, reply, reading }, i) => (
@@ -477,10 +637,12 @@ export function Phoropter() {
             </button>
           ))}
         </details>
-        <details onToggle={(e) => freeze(e.currentTarget.open)}>
-          <summary>Review refraction</summary>
-          {review && <Review events={log} person={person} fatigue={fatigue} />}
-        </details>
+        {review && (
+          <div ref={report}>
+            <h2>Review refraction</h2>
+            <Review events={log} person={person} fatigue={fatigue} />
+          </div>
+        )}
       </main>
     </>
   );

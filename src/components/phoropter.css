@@ -436,3 +436,45 @@ html {
     max-width: 400px;
   }
 }
+.scope-desk output {
+  line-height: 1.5;
+  padding: 0.35em 0;
+}
+.scope-desk output strong {
+  color: #ffd094;
+}
+.scope-desk .history-row span:first-child {
+  color: #c5d6e0;
+}
+.scope-desk .reading {
+  color: #c4d1dc;
+}
+.chart-bar {
+  flex-wrap: wrap;
+}
+.duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font: bold clamp(24px, 4vw, 56px)/1.6 monospace;
+  color: black;
+  text-align: center;
+}
+.duo span {
+  background: #ef4740;
+  padding: 0.8em 0;
+}
+.duo span + span {
+  background: #31b869;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [aria-busy="true"] .aux-ring {
+    animation: open-ret 0.7s ease-in-out 2;
+  }
+  @keyframes open-ret {
+    50% {
+      stroke: #ffd094;
+      stroke-width: 10;
+      fill-opacity: 0.4;
+    }
+  }
+}

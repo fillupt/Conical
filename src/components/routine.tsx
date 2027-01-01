@@ -1,0 +1,54 @@
+export function Routine() {
+  return (
+    <>
+      <h2 id="guide-title">Subjective refraction</h2>
+      <ol>
+        <li>
+          <b>Start.</b> Read chart for baseline acuity. Start at plano or load habitual lenses or
+          retinoscopy. Ret removes occlusion and leaves both +1.50 D working-distance lenses in.
+          Change both RET settings to O, then occlude the fellow eye with OC.
+        </li>
+        <li>
+          <b>Fog and refine sphere.</b> Add +1.00 D if needed to blur the letters, then reduce plus
+          in 0.25 D steps. Each change puts the previous prescription in the other row. Press A/B,
+          then Compare views. View 1 is the row you left. Choose the most plus that gives best
+          acuity.
+        </li>
+        <li>
+          <b>JCC axis.</b> Swing in the Jackson cross cylinder and flip. Turn the correcting axis
+          towards the preferred red dots, reducing step size as you approach equality. Flip after
+          every adjustment.
+        </li>
+        <li>
+          <b>JCC power.</b> Red marks the minus-cylinder axis (the JCC’s plus-power meridian). At
+          trial axis 090°, if the patient prefers red at 090°, add minus cylinder. If they prefer
+          red at 180°, reduce minus cylinder. Add +0.25 D sphere per −0.50 D cylinder. At zero
+          cylinder there is no correcting axis. Swing out the JCC and recheck sphere.
+        </li>
+        <li>
+          <b>Duochrome.</b> In Patient view choose Duochrome and ask which letters look clearer. Red
+          suggests trying more minus, green more plus. Recheck letters and acuity before changing
+          the prescription. Repeat for the other eye.
+        </li>
+        <li>
+          <b>Balance.</b> If monocular acuities are similar, open both eyes, fog equally and choose
+          Balance. Compare top (L) and bottom (R). Add +0.25 D to the clearer eye and repeat as
+          appropriate. Clear both prisms and refine sphere binocularly.
+        </li>
+        <li>
+          <b>Near.</b> Switch to 40 cm, select ±.50 in both eyes and ask about the grid. Adjust ADD
+          in 0.25 D steps towards equality. Clear both auxiliary lenses and return to distance.
+        </li>
+        <li>
+          <b>Finish.</b> Check the active row and use Finish &amp; review to lock your result.
+          History replays earlier presentations.
+        </li>
+      </ol>
+      <p>
+        Tap right to increase SPH, axis or ADD, or to make CYL more negative. Tap left for the
+        reverse. O is open, OC occludes, RET adds working distance, 6Δ separates images, ±.50 is a
+        fixed cross cylinder and PWR tests cylinder power.
+      </p>
+    </>
+  );
+}

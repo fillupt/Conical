@@ -18,6 +18,7 @@ export const auxiliary = ["O", "OC", "RET", "6Δ", "±.50"] as const;
 type Arm = { in: boolean; mode: "axis" | "power"; power: number; flip: 0 | 1 };
 type Hardware = { aux: number; arm: Arm };
 export type Instrument = {
+  duo?: boolean;
   chart?: import("./targets").TargetType;
   chartSettings?: Pick<import("./targets").Target, "seed" | "level" | "single">;
   near: boolean;
@@ -81,6 +82,7 @@ export type Event = {
   group?: number;
   reply?: string;
   reading?: import("./acuity").Reading;
+  presentation?: number;
   compare?: "row" | "flip";
 };
 export const start: Event = { state: initial, label: "Plano" };

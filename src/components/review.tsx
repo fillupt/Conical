@@ -1,3 +1,4 @@
+import { accuracy } from "@/lib/clinical";
 import { eyes, vision, type Event, type Patient } from "@/lib/instrument";
 import { formatD, formatRx, residualRx, sphericalEquivalent } from "@/lib/optics";
 import { label } from "@/lib/targets";
@@ -20,6 +21,26 @@ export function Review({
   const prism = events.some((e) => vision(e.state, person).prism && e.reply);
   return (
     <section className="review">
+      <article>
+        <h3>
+          Distance accuracy ·{" "}
+          {Math.round(
+            eyes.reduce((total, e) => total + accuracy(person.truth[e], trial[e]), 0) / 2,
+          )}
+          /100
+        </h3>
+        <p>
+          Row {s.active} · Mean of both eye scores. Each 0.50 D of residual RMS power costs 25
+          points per eye. Formative only.
+        </p>
+        <p>
+          Technique summary · {events.filter((t) => t.compare === "row").length} row switches ·{" "}
+          {events.filter((t) => t.compare === "flip").length} JCC flips ·{" "}
+          {events.filter((t) => t.reply).length} replies ·{" "}
+          {events.filter((t) => t.reading?.record).length} VA records. These counts do not affect
+          accuracy.
+        </p>
+      </article>
       {events.some((t) => t.reading?.record) && (
         <article>
           <h3>Distance acuity · your records</h3>
@@ -63,7 +84,7 @@ export function Review({
           return (
             <article key={e}>
               <h3>
-                {e} · Final {formatRx(rx)}
+                {e} · Final {formatRx(rx)} · {accuracy(truth, rx)}/100
               </h3>
               <p>True {formatRx(truth)}</p>
               <p>Residual MSE {formatD(mse)} D</p>

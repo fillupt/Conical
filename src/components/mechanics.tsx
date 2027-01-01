@@ -8,7 +8,7 @@ import {
   turn,
   swing,
 } from "@/lib/instrument";
-import { formatD, padAxis } from "@/lib/optics";
+import { formatD, padAxis, plusMeridian } from "@/lib/optics";
 
 type Edit = (
   label: string,
@@ -138,7 +138,13 @@ function DialControl({
         wheel.current.time = -Infinity;
       }}
     >
-      <title>{label} · Tap left − / right + or rotate</title>
+      <title>
+        {label} ·{" "}
+        {label.endsWith("cylinder")
+          ? "Tap left for less minus, right for more minus"
+          : "Tap left to decrease, right to increase"}{" "}
+        or rotate
+      </title>
       {children}
     </g>
   );
@@ -246,7 +252,7 @@ function Scale({ axis }: { axis: number }) {
               strokeWidth={i % 5 ? 0.8 : 1.7}
             />
             {i % 20 === 0 && (
-              <text y="-89" fontSize="12">
+              <text y="-89" fontSize="14" fill="white">
                 {i % 180 || 180}
               </text>
             )}
@@ -335,7 +341,16 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
         </Knob>,
       )}
       <Window x={x(150)} y={397} value={formatD(rx.cylinder)} />
-      {dial("axis", 397, 251, padAxis(rx.axis), <Scale axis={rx.axis} />, 1)}
+      {dial(
+        "axis",
+        397,
+        251,
+        rx.cylinder ? padAxis(rx.axis) : "—",
+        <g opacity={rx.cylinder ? 1 : 0.55}>
+          <Scale axis={rx.axis} />
+        </g>,
+        1,
+      )}
       <g transform={`translate(${lensX} ${lensY})`} pointerEvents="none">
         <path d="M-9 -132H9L0 -117Z" fill="#f47361" />
         {aux === 1 ? (
@@ -343,7 +358,14 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
         ) : (
           <>
             {aux !== 0 && (
-              <circle r="67" stroke="#9ad6e1" strokeWidth="3" fill="#62bddf" fillOpacity=".14" />
+              <circle
+                className="aux-ring"
+                r="67"
+                stroke="#9ad6e1"
+                strokeWidth="3"
+                fill="#62bddf"
+                fillOpacity=".14"
+              />
             )}
             <text y="6" fontSize="19" fill="#ceeef2">
               {["", "", "RET", e === "R" ? "6Δ BU" : "6Δ BD", "±0.50"][aux]}
@@ -351,7 +373,7 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
           </>
         )}
       </g>
-      <Window x={lensX} y={401} value={padAxis(rx.axis) + "°"} w={77} />
+      <Window x={lensX} y={401} value={rx.cylinder ? padAxis(rx.axis) + "°" : "—"} w={77} />
       {dial(
         "aux",
         305,
@@ -398,18 +420,23 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
           <rect x="-13" y="57" width="26" height="33" rx="5" fill="url(#rubber)" stroke="#0c0e10" />
           <circle r="48" fill="#071a24" fillOpacity=".58" stroke="#111" strokeWidth="10" />
           <circle r="48" fill="none" stroke="url(#steel)" strokeWidth="6" />
-          <g transform={`rotate(${-rx.axis + (arm.mode === "axis" ? -45 : 0) + 90 * arm.flip})`}>
+          <g transform={`rotate(${-plusMeridian(rx.axis, arm.mode, arm.flip)})`}>
             {[0, 90, 180, 270].map((a) => (
               <circle
                 key={a}
                 transform={`rotate(${a})`}
-                cy="-40"
-                r="4"
+                cx="40"
+                r="5"
                 fill={a % 180 ? "#fff" : "#f64e49"}
               />
             ))}
           </g>
           <text y="5">{arm.in ? "FLIP" : "JCC"}</text>
+          {arm.in && (
+            <text y="21" fill="#ffaca5" fontSize="12">
+              −CYL {padAxis(plusMeridian(rx.axis, arm.mode, arm.flip))}°
+            </text>
+          )}
         </Action>
       </g>
       <Action label={e + " toggle JCC"} run={change({ in: !arm.in }, "JCC")}>

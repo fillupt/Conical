@@ -1,10 +1,11 @@
-import { useRef, type RefObject } from "react";
+import { useState, useRef, type RefObject } from "react";
 import { label, type Target } from "@/lib/targets";
 import type { Reading } from "@/lib/acuity";
 import { PatientView } from "./patient-view";
 
 const sharp = { sphere: 0, cylinder: 0, axis: 180 };
 export function Acuity({
+  attempt,
   dialog,
   target,
   reading,
@@ -12,6 +13,7 @@ export function Acuity({
   present,
   record,
 }: {
+  attempt: number;
   dialog: RefObject<HTMLDialogElement | null>;
   target: Target;
   reading?: Reading;
@@ -19,10 +21,16 @@ export function Acuity({
   present: (t: Target) => void;
   record: (value: string) => void;
 }) {
+  const [entry, setEntry] = useState("");
+  const [line, setLine] = useState("");
+  function clear() {
+    setEntry("");
+    setLine("");
+  }
   const input = useRef<HTMLInputElement>(null);
   const max = target.single ? 10 : 6;
   return (
-    <dialog ref={dialog} className="acuity" aria-labelledby="va-title">
+    <dialog ref={dialog} onClose={clear} className="acuity" aria-labelledby="va-title">
       <div className="va-head">
         <h2 id="va-title">Distance acuity · {eye}</h2>
         <button onClick={() => dialog.current?.close()}>Close</button>
@@ -37,11 +45,14 @@ export function Acuity({
           <blockquote aria-live="polite">{reading?.reply}</blockquote>
           <div className="va-controls">
             <label>
-              {target.single ? "Line" : "Smallest line"}{" "}
+              {target.single ? "Line" : "Chart bottom"}{" "}
               <select
                 aria-label="Line size"
                 value={target.level}
-                onChange={(e) => present({ ...target, level: Number(e.target.value) })}
+                onChange={(e) => {
+                  clear();
+                  present({ ...target, level: Number(e.target.value) });
+                }}
               >
                 {Array.from({ length: max + 3 }, (_, i) => (
                   <option key={i} value={i - 2}>
@@ -52,31 +63,63 @@ export function Acuity({
             </label>
             <button
               aria-pressed={target.single}
-              onClick={() =>
-                present({ ...target, single: !target.single, level: Math.min(target.level, 6) })
-              }
+              onClick={() => {
+                clear();
+                present({
+                  ...target,
+                  single: !target.single,
+                  level: target.single
+                    ? Math.min(target.level, 6)
+                    : (reading?.level ?? target.level),
+                });
+              }}
             >
               {target.single ? "Full chart" : "Single line"}
             </button>
-            <button onClick={() => present({ ...target, seed: target.seed + 1 })}>Shuffle</button>
+            <button
+              onClick={() => {
+                clear();
+                present({ ...target, seed: target.seed + 1 });
+              }}
+            >
+              Shuffle
+            </button>
           </div>
           <p>Changing the chart asks the patient to read again.</p>
           <form
-            key={JSON.stringify(target)}
+            key={attempt}
             onSubmit={(e) => {
               e.preventDefault();
               const value = input.current?.value.trim();
-              if (value) {
+              if (value && line === String(reading?.level)) {
                 record(value);
                 dialog.current?.close();
               }
             }}
           >
             <label>
+              {reading?.correct ? "Line attempted" : "Largest line shown"}
+              <select required value={line} onChange={(e) => setLine(e.target.value)}>
+                <option value="">Select a line</option>
+                {Array.from({ length: target.single ? 1 : 5 }, (_, i) => {
+                  const level = target.level + (target.single ? 0 : 4 - i);
+                  return (
+                    <option key={level} value={level}>
+                      {label(level)}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+            {line && line !== String(reading?.level) && (
+              <span role="status">Check the line against the patient’s reply.</span>
+            )}
+            <label>
               Your acuity record · {eye}
               <input
                 ref={input}
-                defaultValue={reading?.record}
+                value={entry}
+                onChange={(e) => setEntry(e.target.value)}
                 autoComplete="off"
                 placeholder="logMAR or 6/… with any missed letters"
                 maxLength={48}
@@ -84,7 +127,9 @@ export function Acuity({
                 pattern=".*\S.*"
               />
             </label>
-            <button className="primary">Save to history</button>
+            <button disabled={!entry.trim() || line !== String(reading?.level)} className="primary">
+              Save to history
+            </button>
           </form>
         </div>
       </div>

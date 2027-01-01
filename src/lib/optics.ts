@@ -119,8 +119,7 @@ export function powerAtMeridian(rx: Rx, thetaDeg: number): number {
  */
 export function jccRx(trialAxis: number, mode: JccMode, power: number, flip: 0 | 1): Rx | null {
   if (mode === "off" || power <= 0) return null;
-  const plus =
-    mode === "axis" ? trialAxis + (flip === 0 ? 45 : -45) : trialAxis + (flip === 0 ? 0 : 90);
+  const plus = plusMeridian(trialAxis, mode, flip);
   return {
     sphere: power,
     cylinder: -2 * power,
