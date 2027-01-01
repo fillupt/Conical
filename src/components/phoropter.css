@@ -478,3 +478,11 @@ html {
     }
   }
 }
+.jcc-slider {
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jcc-slider, .jcc-rotor {
+    transition: transform 180ms ease-in-out;
+  }
+}

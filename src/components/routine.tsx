@@ -15,15 +15,16 @@ export function Routine() {
           acuity.
         </li>
         <li>
-          <b>JCC axis.</b> Swing in the Jackson cross cylinder and flip. Turn the correcting axis
-          towards the preferred red dots, reducing step size as you approach equality. Flip after
-          every adjustment.
+          <b>JCC axis.</b> Select AXIS on the switch. The mint light shows the current mode. Swing
+          in the Jackson cross cylinder and flip. Turn the correcting axis towards the preferred red
+          dots, reducing step size as you approach equality. Flip after every adjustment.
         </li>
         <li>
-          <b>JCC power.</b> Red marks the minus-cylinder axis (the JCC’s plus-power meridian). At
-          trial axis 090°, if the patient prefers red at 090°, add minus cylinder. If they prefer
-          red at 180°, reduce minus cylinder. Add +0.25 D sphere per −0.50 D cylinder. At zero
-          cylinder there is no correcting axis. Swing out the JCC and recheck sphere.
+          <b>JCC power.</b> Select PWR to rotate the dots by 45°. Red marks the minus-cylinder axis
+          (the JCC’s plus-power meridian). At trial axis 090°, if the patient prefers red at 090°,
+          add minus cylinder. If they prefer red at 180°, reduce minus cylinder. Add +0.25 D sphere
+          per −0.50 D cylinder. At zero cylinder there is no correcting axis. Swing out the JCC and
+          recheck sphere.
         </li>
         <li>
           <b>Duochrome.</b> In Patient view choose Duochrome and ask which letters look clearer. Red

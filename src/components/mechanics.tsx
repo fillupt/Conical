@@ -17,13 +17,24 @@ type Edit = (
   compare?: "row" | "flip",
 ) => void;
 let serial = 0;
-function Action({ label, run, children }: { label: string; run: () => void; children: ReactNode }) {
+function Action({
+  label,
+  run,
+  children,
+  pressed,
+}: {
+  pressed?: boolean;
+  label: string;
+  run: () => void;
+  children: ReactNode;
+}) {
   return (
     <g
       className="mechanism"
       role="button"
       tabIndex={0}
       aria-label={label}
+      aria-pressed={pressed}
       onClick={run}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -424,16 +435,22 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
           <rect x="-13" y="57" width="26" height="33" rx="5" fill="url(#rubber)" stroke="#0c0e10" />
           <circle r="48" fill="#071a24" fillOpacity=".58" stroke="#111" strokeWidth="10" />
           <circle r="48" fill="none" stroke="url(#steel)" strokeWidth="6" />
-          <g transform={`rotate(${-plusMeridian(rx.axis, arm.mode, arm.flip)})`}>
-            {[0, 90, 180, 270].map((a) => (
-              <circle
-                key={a}
-                transform={`rotate(${a})`}
-                cx="40"
-                r="5"
-                fill={a % 180 ? "#fff" : "#f64e49"}
-              />
-            ))}
+          {/* Animate only the 45° mode offset, independent of axis wrap and flips. */}
+          <g transform={`rotate(${-plusMeridian(rx.axis, "power", arm.flip)})`}>
+            <g
+              className="jcc-rotor"
+              style={{ transform: arm.mode === "axis" ? "rotate(-45deg)" : "rotate(0deg)" }}
+            >
+              {[0, 90, 180, 270].map((a) => (
+                <circle
+                  key={a}
+                  transform={`rotate(${a})`}
+                  cx="40"
+                  r="5"
+                  fill={a % 180 ? "#fff" : "#f64e49"}
+                />
+              ))}
+            </g>
           </g>
           <text y="5">{arm.in ? "FLIP" : "JCC"}</text>
         </Action>
@@ -448,21 +465,60 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
         <circle cx={x(304)} cy="170" r="21" fill="url(#rim)" stroke="#101215" />
         <use href="#screw" x={x(304)} y="170" />
       </Action>
-      {["JCC", arm.mode === "axis" ? "AXIS" : "PWR", "±" + arm.power.toFixed(2)].map((t, i) => (
+      <g transform={`translate(${x(251)} 356)`} role="group" aria-label={e + " JCC mode"}>
+        <rect
+          x="-56"
+          y="-23"
+          width="112"
+          height="46"
+          rx="10"
+          fill="url(#rubber)"
+          stroke="url(#edge)"
+        />
+        <rect x="-40" y="3" width="80" height="13" rx="6.5" fill="#070b10" stroke="#535d64" />
+        {(["axis", "power"] as const).map((mode, i) => (
+          <Action
+            key={mode}
+            label={e + " JCC " + mode}
+            pressed={arm.mode === mode}
+            run={change({ mode }, "JCC " + mode)}
+          >
+            <rect x={i ? 0 : -56} y="-23" width="56" height="46" fill="transparent" />
+            <text
+              x={i ? 27 : -27}
+              y="-4"
+              fill={arm.mode === mode ? "#a5fadd" : "#bdc4c9"}
+              fontWeight={arm.mode === mode ? 800 : 500}
+            >
+              {i ? "PWR" : "AXIS"}
+            </text>
+          </Action>
+        ))}
+        <g
+          className="jcc-slider"
+          style={{ transform: `translateX(${arm.mode === "axis" ? -27 : 27}px)` }}
+          aria-hidden="true"
+          onClick={change(
+            { mode: arm.mode === "axis" ? "power" : "axis" },
+            "JCC " + (arm.mode === "axis" ? "power" : "axis"),
+          )}
+        >
+          <circle cy="9" r="11" fill="url(#steel)" stroke="#080d11" strokeWidth="2" />
+          <circle cy="9" r="7" fill="#16463e" />
+          <circle cy="9" r="5" fill="#a5fadd" />
+        </g>
+      </g>
+      {["JCC", "±" + arm.power.toFixed(2)].map((t, i) => (
         <Action
           key={i}
-          label={e + " JCC " + ["engage", "mode", "strength"][i]}
+          label={e + " JCC " + (i ? "strength" : "engage")}
           run={
-            [
-              change({ in: !arm.in }, "JCC"),
-              change({ mode: arm.mode === "axis" ? "power" : "axis" }, "mode"),
-              change({ power: (arm.power % 1) + 0.25 }, "strength"),
-            ][i]
+            i
+              ? change({ power: (arm.power % 1) + 0.25 }, "strength")
+              : change({ in: !arm.in }, "JCC")
           }
         >
-          <g
-            transform={`translate(${x(i === 0 ? 242 : i === 1 ? 272 : 311)} ${i === 1 ? 356 : 399})`}
-          >
+          <g transform={`translate(${x(i ? 311 : 242)} 401)`}>
             <rect
               x="-32"
               y="-18"
