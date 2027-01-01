@@ -360,3 +360,79 @@ html {
     padding-block: 0.35em;
   }
 }
+
+.scope-desk .acuity {
+  width: min(1040px, 96vw);
+  font-size: clamp(14px, 1.4vw, 17px);
+  padding: 1em;
+}
+.va-head,
+.va-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  flex-wrap: wrap;
+}
+.va-head {
+  justify-content: space-between;
+  margin-bottom: 0.7em;
+}
+.va-head h2 {
+  font-size: 1.3em;
+  font-weight: 600;
+}
+.va-layout {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 1em;
+}
+.va-layout p {
+  color: #c3cfd6;
+  margin-bottom: 0.5em;
+}
+.va-layout blockquote {
+  font-size: 1.15em;
+  color: #ace2d6;
+  margin: 0.6em 0;
+}
+.va-controls {
+  margin-bottom: 0.7em;
+}
+.acuity form {
+  display: grid;
+  width: auto;
+}
+.acuity label input {
+  display: block;
+  width: 100%;
+  margin-top: 0.35em;
+}
+.acuity button,
+.acuity select {
+  min-height: 2.6em;
+  padding: 0 0.6em;
+}
+.scope-desk output,
+.review article,
+.history-row {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .console {
+    flex-wrap: wrap;
+  }
+  .console > div {
+    min-width: fit-content;
+  }
+  .console button {
+    padding-inline: 0.55em;
+  }
+}
+@media (max-width: 760px) {
+  .va-layout {
+    grid-template-columns: 1fr;
+  }
+  .va-layout .chart {
+    max-width: 400px;
+  }
+}

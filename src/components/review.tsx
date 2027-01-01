@@ -1,5 +1,6 @@
 import { eyes, vision, type Event, type Patient } from "@/lib/instrument";
 import { formatD, formatRx, residualRx, sphericalEquivalent } from "@/lib/optics";
+import { label } from "@/lib/targets";
 import { blur } from "@/lib/preference";
 
 export function Review({
@@ -19,6 +20,39 @@ export function Review({
   const prism = events.some((e) => vision(e.state, person).prism && e.reply);
   return (
     <section className="review">
+      {events.some((t) => t.reading?.record) && (
+        <article>
+          <h3>Distance acuity · your records</h3>
+          {events.map(
+            ({ reading: r, state }, i) =>
+              r?.record && (
+                <p key={i}>
+                  <b>
+                    {r.eye} · {r.record}
+                  </b>{" "}
+                  · Row {state.active} ·{" "}
+                  {eyes
+                    .filter((e) => state[e].aux !== 1)
+                    .map((e) => e + " " + formatRx(state.rows[state.active][e]))
+                    .join(" / ")}
+                  <br />
+                  {r.correct ? (
+                    <>
+                      Presented {label(r.level)} · {r.expected} · {r.correct}/5 correct
+                    </>
+                  ) : (
+                    <>Unable to read the largest line shown ({label(r.level)})</>
+                  )}
+                  <br />“{r.reply}”
+                </p>
+              ),
+          )}
+          <p>
+            These are simulated responses. Check the size and errors against your record. A clear
+            bottom line may warrant smaller letters.
+          </p>
+        </article>
+      )}
       <div className="grid grid-cols-2 gap-4">
         {eyes.map((e) => {
           const rx = trial[e],

@@ -64,6 +64,26 @@ export function chartScale(t: Target) {
   // Fit the full range by progressively widening the field above 0.4.
   return 4 * 10 ** (-0.086 * Math.max(0, top - 4));
 }
+// Keep the examiner, simulated retina and spoken responses on the same chart.
+function generator(initial: number) {
+  let seed = initial;
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+export function letterRows(t: Target) {
+  const random = generator(t.seed);
+  const count = t.single ? 1 : 5;
+  return Array.from({ length: count }, (_, i) => {
+    const pool = [..."CDHKNORSVZ"];
+    const letters = Array.from(
+      { length: 5 },
+      () => pool.splice(Math.floor(random() * pool.length), 1)[0],
+    );
+    return { level: t.level + count - 1 - i, letters };
+  });
+}
 export function targetSource(t: Target) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -72,11 +92,8 @@ export function targetSource(t: Target) {
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = "black";
-  let seed = t.seed;
-  function random() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  }
+  const random = generator(t.seed);
+  const rows = t.type === "letters" ? letterRows(t) : [];
   const labels: { text: string; x: number; y: number }[] = [];
   const ppm = chartScale(t);
   if (t.near) {
@@ -121,13 +138,13 @@ export function targetSource(t: Target) {
     let y = (height - sizes.reduce((sum, n, i) => sum + n * (i ? 2 : 1), 0)) / 2;
     for (const [i, size] of sizes.entries()) {
       if (i) y += size;
-      const letters = [..."CDHKNORSVZ"];
+
       const n = t.type === "landolt" && t.single ? 1 : 5;
       for (let j = 0; j < n; j++) {
         const landolt = t.type === "landolt";
         glyph(
           ctx,
-          landolt ? "C" : letters.splice(Math.floor(random() * letters.length), 1)[0],
+          landolt ? "C" : rows[i].letters[j],
           360 + (j - (n - 1) / 2) * 2 * size,
           y + size / 2,
           size,

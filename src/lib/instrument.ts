@@ -19,6 +19,7 @@ type Arm = { in: boolean; mode: "axis" | "power"; power: number; flip: 0 | 1 };
 type Hardware = { aux: number; arm: Arm };
 export type Instrument = {
   chart?: import("./targets").TargetType;
+  chartSettings?: Pick<import("./targets").Target, "seed" | "level" | "single">;
   near: boolean;
   rows: Record<Row, Pair>;
   active: Row;
@@ -79,6 +80,7 @@ export type Event = {
   elapsed?: number;
   group?: number;
   reply?: string;
+  reading?: import("./acuity").Reading;
   compare?: "row" | "flip";
 };
 export const start: Event = { state: initial, label: "Plano" };

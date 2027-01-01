@@ -26,7 +26,9 @@ import {
 } from "@/lib/instrument";
 import { formatD, formatRx, padAxis, sturmOf } from "@/lib/optics";
 import { preference } from "@/lib/preference";
-import { initialTarget } from "@/lib/targets";
+import { Acuity } from "./acuity";
+import { readChart } from "@/lib/acuity";
+import { initialTarget, type Target } from "@/lib/targets";
 import { PatientView } from "./patient-view";
 import { SturmDiagram } from "./sturm-diagram";
 import { Mechanics } from "./mechanics";
@@ -90,6 +92,7 @@ function newId() {
 export function Phoropter() {
   const [options, configure] = useState(defaults);
   const [person, next] = useState(() => patient(newId()));
+  const acuity = useRef<HTMLDialogElement>(null);
   const help = useRef<HTMLDialogElement>(null);
   const [starting, setStarting] = useState(true);
   const settings = useRef<HTMLDialogElement>(null);
@@ -113,12 +116,29 @@ export function Phoropter() {
   const v = vision(s, person, effort);
   const target = {
     ...initialTarget,
+    seed: person.id,
+    ...(s.chart === "letters" ? s.chartSettings : undefined),
     labels: !s.near && (!s.chart || s.chart === "letters" || s.chart === "landolt"),
     type: s.near ? "letters" : (s.chart ?? initialTarget.type),
     near: s.near,
   };
   function stamp() {
     return { elapsed: elapsed.current, fatigue };
+  }
+  const eye = s.R.aux === 1 ? "L" : s.L.aux === 1 ? "R" : "Both";
+  const unavailable = s.near
+    ? "Select Distance to read letters."
+    : !v.image
+      ? "Open an eye to read the chart."
+      : v.prism
+        ? "Remove the prism to read one chart."
+        : "";
+  function present(t: Target) {
+    if (locked || unavailable || !v.image) return;
+    const { seed, level, single } = t;
+    const reading = readChart(t, v.image, person.pupil, person.id, eye);
+    const state: Instrument = { ...s, chart: "letters", chartSettings: { seed, level, single } };
+    save([...log, { state, reading, label: "Read chart · " + eye, ...stamp() }]);
   }
   function loadRet() {
     setStarting(false);
@@ -265,7 +285,7 @@ export function Phoropter() {
               </li>
               <li>
                 Press <b>A/B</b>. The view you just left is View 1. The new view is View 2. Press{" "}
-                <b>Ask patient</b> and use the row labels to interpret the reply.
+                <b>Compare views</b> and use the row labels to interpret the reply.
               </li>
               <li>
                 For Jackson cross cylinder (JCC), swing it in and flip it on the open eye. Compare
@@ -273,8 +293,13 @@ export function Phoropter() {
               </li>
             </ol>
             <p>
-              Open Patient view for the chart, History to replay a step or Review refraction to
-              check your work.
+              Choose <b>Read chart</b> at distance. Match the spoken letters to the sharp chart,
+              then record the acuity yourself. Use a larger line if necessary, or shuffle for a
+              fresh reading.
+            </p>
+            <p>
+              Open Patient view for the simulated image, History to replay a step or Review
+              refraction to check your work.
             </p>
             <button className="primary" onClick={() => help.current?.close()}>
               Got it
@@ -320,12 +345,47 @@ export function Phoropter() {
               }}
             >
               <MessageCircle size={18} />
-              Ask patient
+              {s.near || v.prism ? "Ask patient" : "Compare views"}
+            </button>
+            <button
+              disabled={!!unavailable}
+              aria-describedby="comparison-status"
+              onClick={() => {
+                present({
+                  ...target,
+                  ...s.chartSettings,
+                  type: "letters",
+                  labels: true,
+                });
+                acuity.current?.showModal();
+              }}
+            >
+              Read chart
             </button>
           </section>
+          <Acuity
+            dialog={acuity}
+            eye={eye}
+            target={target}
+            reading={current.reading}
+            present={present}
+            record={(value) => {
+              if (current.reading)
+                save([
+                  ...log.slice(0, -1),
+                  { ...current, reading: { ...current.reading, record: value } },
+                ]);
+            }}
+          />
         </div>
         <output id="comparison-status" aria-live="polite">
-          {current.reply ? (
+          {current.reading ? (
+            <>
+              {current.reading.eye} · {current.reading.reply}{" "}
+              {current.reading.record && <span>Recorded {current.reading.record}</span>}{" "}
+              {!locked && <span> Switch A/B or flip to compare.</span>}
+            </>
+          ) : current.reply ? (
             <>
               {views && <span>{views} · </span>}
               {current.reply}{" "}
@@ -338,6 +398,7 @@ export function Phoropter() {
           ) : (
             prompt
           )}
+          {unavailable && v.image && <span> {unavailable}</span>}
         </output>
         <details>
           <summary>Patient view</summary>
@@ -393,7 +454,7 @@ export function Phoropter() {
         </details>
         <details>
           <summary>History</summary>
-          {log.map(({ label, state, elapsed, reply }, i) => (
+          {log.map(({ label, state, elapsed, reply, reading }, i) => (
             <button
               className="history-row"
               key={i}
@@ -407,8 +468,10 @@ export function Phoropter() {
                 {Math.floor(elapsed ?? 0)}s · {label}
               </span>
               <span>
-                {reply ??
-                  eyes.map((e) => e + " " + formatRx(state.rows[state.active][e])).join(" / ")}
+                {reading
+                  ? reading.reply + (reading.record ? " · Recorded " + reading.record : "")
+                  : (reply ??
+                    eyes.map((e) => e + " " + formatRx(state.rows[state.active][e])).join(" / "))}
               </span>
               Replay
             </button>
