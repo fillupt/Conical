@@ -52,7 +52,11 @@ export function setPair(s: Instrument, p: Pair): Instrument {
     )
   )
     return s;
-  return { ...s, rows: { ...s.rows, [s.active]: p, [other(s.active)]: old } };
+  return { ...s, rows: { ...s.rows, [s.active]: p } };
+}
+export function copyView(s: Instrument): Instrument {
+  const active = other(s.active);
+  return { ...s, active, rows: { ...s.rows, [active]: s.rows[s.active] } };
 }
 export function turn(s: Instrument, e: Eye, d: Dial, n: number): Instrument {
   const p = s.rows[s.active],
@@ -81,7 +85,7 @@ export function swing(s: Instrument, e: Eye, patch: Partial<Arm>): Instrument {
 }
 export function loadPair(s: Instrument, p: Pair, ret: boolean): Instrument {
   const hardware = { ...clear, aux: ret ? 2 : 0 };
-  return { ...setPair(s, p), R: hardware, L: hardware };
+  return { ...s, rows: { A: p, B: p }, R: hardware, L: hardware };
 }
 
 export type Event = {
@@ -107,17 +111,12 @@ export function adjust(
   const prev = base.at(-1)!.state,
     state = apply(prev);
   if (JSON.stringify(state) === JSON.stringify(prev)) return base;
-  // Each dial gesture starts a new pair, even when refining View 1 after a switch.
-  const next: Instrument =
-    event.compare === "lens"
-      ? { ...state, active: "B", rows: { A: prev.rows[prev.active], B: state.rows[state.active] } }
-      : state;
   // Clearing RET or occluding the fellow eye keeps a pending pair available.
   const keepPair =
     base.at(-1)?.compare === "lens" &&
     eyes.some((e) => prev[e].aux !== state[e].aux) &&
     prev.rows === state.rows;
-  return [...base, { ...event, compare: keepPair ? "lens" : event.compare, state: next }];
+  return [...base, { ...event, compare: keepPair ? "lens" : event.compare, state }];
 }
 
 export const categories = [

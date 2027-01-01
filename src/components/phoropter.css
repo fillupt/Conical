@@ -577,3 +577,11 @@ html {
     font-size: 10px;
   }
 }
+
+.dial-half:hover > path,
+.dial-half:active > path {
+  fill: #ffffff26;
+}
+.dial-half ~ text {
+  pointer-events: none;
+}

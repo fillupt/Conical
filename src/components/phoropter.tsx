@@ -1,18 +1,12 @@
 import { useMemo, useLayoutEffect, useRef, useState } from "react";
-import {
-  RotateCw,
-  Settings2,
-  Undo2,
-  ArrowLeftRight,
-  MessageCircle,
-  UserRoundPlus,
-} from "lucide-react";
+import { RotateCw, Settings2, Undo2, MessageCircle, UserRoundPlus } from "lucide-react";
 import {
   adjust,
   gridReply,
   defaults,
   type Options,
   eyes,
+  copyView,
   loadPair,
   other,
   viewNumber,
@@ -216,6 +210,7 @@ export function Phoropter() {
     compare?: Event["compare"],
   ) {
     if (locked) return;
+    if (compare === "lens") setStarting(false);
     const event = { label, group, compare, ...stamp() };
     notify("");
     save((events) => adjust(events, event, apply));
@@ -453,8 +448,13 @@ export function Phoropter() {
                 </button>
               ))}
             </div>
-            <button onClick={() => recall(other(active))} title="Switch views">
-              <ArrowLeftRight size={18} /> 1/2
+            <button
+              title="Replace the other view with these lenses and select it"
+              onClick={() =>
+                edit(`Copy View ${viewNumber(active)} to ${viewNumber(other(active))}`, copyView)
+              }
+            >
+              Copy {viewNumber(active)}→{viewNumber(other(active))}
             </button>
             <button
               title={"Undo " + current.label}
@@ -561,20 +561,6 @@ export function Phoropter() {
           )}
         </output>
         <div className="chart-bar">
-          {!review && (
-            <button
-              disabled={locked}
-              onClick={() =>
-                edit("Clear auxiliaries", (b) => ({
-                  ...b,
-                  R: { ...b.R, aux: 0 },
-                  L: { ...b.L, aux: 0 },
-                }))
-              }
-            >
-              Clear both to O
-            </button>
-          )}
           {review ? (
             <>
               <b>Final View {viewNumber(log.at(-1)!.state.active)} locked</b>

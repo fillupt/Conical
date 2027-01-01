@@ -212,7 +212,17 @@ function Finish() {
     </defs>
   );
 }
-function Knob({ r, rotation, children }: { r: number; rotation: number; children?: ReactNode }) {
+function Knob({
+  r,
+  rotation,
+  children,
+  signs,
+}: {
+  signs?: "sphere" | "cylinder";
+  r: number;
+  rotation: number;
+  children?: ReactNode;
+}) {
   return (
     <g>
       <circle cy="5" r={r + 4} fill="#060809" stroke="#616970" />
@@ -223,6 +233,30 @@ function Knob({ r, rotation, children }: { r: number; rotation: number; children
         <circle r={r - 13} fill="none" stroke="#0d1115" />
         <path d={`M0 ${12 - r}v9`} stroke="ivory" strokeWidth="3" />
       </g>
+      {signs &&
+        [-1, 1].map((side) => {
+          const plus = signs === "cylinder" ? side < 0 : side > 0;
+          const radius = r - 9;
+          return (
+            <g key={side} className="dial-half">
+              <path
+                d={`M0 ${-radius} A${radius} ${radius} 0 0 ${side > 0 ? 1 : 0} 0 ${radius}Z`}
+                fill="transparent"
+              />
+              <g
+                transform={`translate(${side * (r - 18)} ${r < 45 ? 13 : 0})`}
+                pointerEvents="none"
+              >
+                <circle r="10" fill="#10181e" />
+                <path
+                  d={plus ? "M-6 0H6 M0 -6V6" : "M-6 0H6"}
+                  stroke={plus ? "#abf4df" : "#ff958c"}
+                  strokeWidth="3"
+                />
+              </g>
+            </g>
+          );
+        })}
       {children}
     </g>
   );
@@ -348,8 +382,8 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
         144,
         86,
         formatD(rx.sphere),
-        <Knob r={42} rotation={rx.sphere * 5}>
-          <text y="5">3.00</text>
+        <Knob signs="sphere" r={42} rotation={rx.sphere * 5}>
+          <text y="0">3.00</text>
         </Knob>,
       )}
       {dial(
@@ -357,7 +391,7 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
         65,
         205,
         formatD(rx.sphere),
-        <Knob r={57} rotation={rx.sphere * 60}>
+        <Knob signs="sphere" r={57} rotation={rx.sphere * 60}>
           <text y="-1">SPH</text>
           <text y="16" fontSize="12">
             0.25
@@ -370,10 +404,10 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
         117,
         316,
         formatD(rx.cylinder),
-        <Knob r={51} rotation={-rx.cylinder * 60}>
+        <Knob signs="cylinder" r={51} rotation={-rx.cylinder * 60}>
           <text y="-1">CYL</text>
           <text y="16" fontSize="12">
-            −0.25
+            0.25
           </text>
         </Knob>,
       )}
@@ -618,8 +652,8 @@ export function Mechanics({ state, edit }: { state: Instrument; edit: Edit }) {
         value={formatD(add)}
         step={(n, id) => edit("ADD", (b) => turn(b, "R", "add", n), id, "lens")}
       >
-        <Knob r={37} rotation={add * 60}>
-          <text y="5">ADD</text>
+        <Knob signs="sphere" r={37} rotation={add * 60}>
+          <text y="0">ADD</text>
         </Knob>
       </DialControl>
       {eyes.map((eye) => (
