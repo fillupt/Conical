@@ -239,20 +239,25 @@ function Window({ x, y, value, w = 90 }: { x: number; y: number; value: string; 
     </g>
   );
 }
-function Scale({ axis }: { axis: number }) {
+function Scale() {
   return (
     <g>
       <circle r="122" stroke="url(#edge)" strokeWidth="6" fill="url(#rubber)" />
-      <g transform={`rotate(${axis})`}>
+      <g className="axis-scale">
         {Array.from({ length: 360 }, (_, i) => (
-          <g key={i} transform={`rotate(${-i})`}>
+          <g key={i} transform={`rotate(${90 - i})`}>
             <path
-              d={`M0 -117 v${i % 10 === 0 ? 14 : i % 5 === 0 ? 10 : 5}`}
+              d={`M0 -117 v${i % 15 === 0 ? 14 : i % 5 === 0 ? 10 : 5}`}
               stroke="#e1e3dc"
               strokeWidth={i % 5 ? 0.8 : 1.7}
             />
-            {i % 20 === 0 && (
-              <text y="-89" fontSize="14" fill="white">
+            {i % 15 === 0 && (
+              <text
+                transform={`translate(0 -94) rotate(${i - 90})`}
+                y="4"
+                fontSize="13"
+                fill="white"
+              >
                 {i % 180 || 180}
               </text>
             )}
@@ -347,12 +352,11 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
         251,
         rx.cylinder ? padAxis(rx.axis) : "—",
         <g opacity={rx.cylinder ? 1 : 0.55}>
-          <Scale axis={rx.axis} />
+          <Scale />
         </g>,
-        1,
+        -1,
       )}
       <g transform={`translate(${lensX} ${lensY})`} pointerEvents="none">
-        <path d="M-9 -132H9L0 -117Z" fill="#f47361" />
         {aux === 1 ? (
           <circle r="70" fill="#030405" />
         ) : (
@@ -479,6 +483,17 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
           </g>
         </Action>
       ))}
+      {/* Optical axes increase counterclockwise from horizontal. */}
+      <g
+        className="axis-marks"
+        transform={`translate(${lensX} ${lensY}) rotate(${-rx.axis})`}
+        pointerEvents="none"
+        opacity={rx.cylinder ? 1 : 0.45}
+        strokeLinecap="round"
+      >
+        <path d="M-81 0H-56 M56 0H81" stroke="#101719" strokeWidth="9" />
+        <path d="M-81 0H-56 M56 0H81" stroke="#ffd470" strokeWidth="5" />
+      </g>
     </g>
   );
 }
