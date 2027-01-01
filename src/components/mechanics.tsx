@@ -436,11 +436,6 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
             ))}
           </g>
           <text y="5">{arm.in ? "FLIP" : "JCC"}</text>
-          {arm.in && (
-            <text y="21" fill="#ffaca5" fontSize="12">
-              −CYL {padAxis(plusMeridian(rx.axis, arm.mode, arm.flip))}°
-            </text>
-          )}
         </Action>
       </g>
       <Action label={e + " toggle JCC"} run={change({ in: !arm.in }, "JCC")}>
