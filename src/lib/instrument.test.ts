@@ -194,3 +194,34 @@ describe("near targets and monocular base-up prism", () => {
     expect(vision(turn(left, "R", "aux", 1), p).prism).toBe(false);
   });
 });
+
+describe("numbered lens comparisons", () => {
+  it("makes a sphere adjustment immediately comparable and preserves it through RET removal", () => {
+    const ret = loadPair(initial, patient(360531).ret, true);
+    let log = adjust([{ state: ret, label: "Ret" }], { label: "R sphere", compare: "lens" }, (s) =>
+      turn(s, "R", "sphere", 1),
+    );
+    log = adjust(log, { label: "R clear" }, (s) => turn(s, "R", "aux", -2));
+    log = adjust(log, { label: "L occlude" }, (s) => turn(s, "L", "aux", -1));
+    const last = log.at(-1)!;
+    expect(last.compare).toBe("lens");
+    expect(last.state.active).toBe("B");
+    expect(last.state.rows.A).toEqual(ret.rows.A);
+    expect(last.state.rows.B.R.sphere).toBe(ret.rows.A.R.sphere + 0.25);
+  });
+  it("starts the next comparison from the selected view and groups a dial drag", () => {
+    const a = adjust([start], { label: "R sphere", compare: "lens" }, (s) =>
+      turn(s, "R", "sphere", 1),
+    );
+    for (const active of ["A", "B"] as const) {
+      const b = adjust(a, { label: "select", compare: "row" }, (s) => ({ ...s, active }));
+      const event = { label: "R sphere", compare: "lens" as const, group: 8 };
+      const c = adjust(b, event, (s) => turn(s, "R", "sphere", 1));
+      const d = adjust(c, event, (s) => turn(s, "R", "sphere", 3));
+      const old = b.at(-1)!.state.rows[active];
+      expect(d.at(-1)!.state.rows.A).toEqual(old);
+      expect(d.at(-1)!.state.rows.B.R.sphere).toBe(old.R.sphere + 0.75);
+      expect(d).toHaveLength(b.length + 1);
+    }
+  });
+});

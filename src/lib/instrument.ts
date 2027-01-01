@@ -36,6 +36,7 @@ export const initial: Instrument = {
   R: clear,
   L: clear,
 };
+export const viewNumber = (row: Row) => (row === "A" ? 1 : 2);
 export const other = (row: Row) => (row === "A" ? "B" : "A");
 const wrap = (n: number, count: number) => ((n % count) + count) % count;
 
@@ -92,7 +93,7 @@ export type Event = {
   reply?: string;
   reading?: import("./acuity").Reading;
   presentation?: number;
-  compare?: "row" | "flip";
+  compare?: "row" | "flip" | "lens";
 };
 export const start: Event = { state: initial, label: "Plano" };
 // Deltas in one gesture are measured from its starting position, including reversals.
@@ -105,7 +106,18 @@ export function adjust(
     event.group !== undefined && log.at(-1)?.group === event.group ? log.slice(0, -1) : log;
   const prev = base.at(-1)!.state,
     state = apply(prev);
-  return JSON.stringify(state) === JSON.stringify(prev) ? base : [...base, { ...event, state }];
+  if (JSON.stringify(state) === JSON.stringify(prev)) return base;
+  // Each dial gesture starts a new pair, even when refining View 1 after a switch.
+  const next: Instrument =
+    event.compare === "lens"
+      ? { ...state, active: "B", rows: { A: prev.rows[prev.active], B: state.rows[state.active] } }
+      : state;
+  // Clearing RET or occluding the fellow eye keeps a pending pair available.
+  const keepPair =
+    base.at(-1)?.compare === "lens" &&
+    eyes.some((e) => prev[e].aux !== state[e].aux) &&
+    prev.rows === state.rows;
+  return [...base, { ...event, compare: keepPair ? "lens" : event.compare, state: next }];
 }
 
 export const categories = [

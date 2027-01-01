@@ -10,9 +10,9 @@ export function Routine() {
         </li>
         <li>
           <b>Fog and refine sphere.</b> Add +1.00 D if needed to blur the letters, then reduce plus
-          in 0.25 D steps. Each change puts the previous prescription in the other row. Press A/B,
-          then Compare views. View 1 is the row you left. Choose the most plus that gives best
-          acuity.
+          in 0.25 D steps. After each change, press Compare views straight away. View 1 is the
+          previous prescription and View 2 is the adjustment. Select the preferred view before
+          refining again. Choose the most plus that gives best acuity.
         </li>
         <li>
           <b>JCC axis.</b> Select AXIS on the switch. The mint light shows the current mode. Swing
@@ -43,7 +43,7 @@ export function Routine() {
           D steps towards equality. Clear both auxiliary lenses and return to distance.
         </li>
         <li>
-          <b>Finish.</b> Check the active row and use Finish &amp; review to lock your result.
+          <b>Finish.</b> Check the active view and use Finish &amp; review to lock your result.
           History replays earlier presentations.
         </li>
       </ol>

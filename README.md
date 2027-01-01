@@ -5,11 +5,11 @@ A browser-based refraction simulator. Open it in landscape. Each session starts 
 ## First comparison
 
 1. Start manually or load **Set from ret** or **Habitual Rx** if available. Loading retinoscopy opens both eyes and inserts +1.50 D working-distance lenses. Clear both to O, then restore monocular occlusion. Starting shortcuts disappear after loading a prescription or the first comparison. You can measure unaided acuity before choosing a starting prescription.
-2. Set the fellow eye to OC and the testing eye to O. Adjust sphere one step. The other row holds the previous prescription.
-3. Press **A/B** to present the other row, then **Compare views**. View 1 is the row you left and View 2 is the row you switched to. Switching B to A makes A View 2.
-4. Select the preferred row, refine and compare again. For JCC, swing in the cross cylinder and flip it on the open eye. View 1 is before the flip and View 2 is after it.
+2. Set the fellow eye to OC and the testing eye to O. Adjust sphere one step.
+3. Press **Compare views** immediately. View 1 is the previous prescription and View 2 is the adjustment. Use **1/2** to switch between them if you want to inspect them again. Their numbers stay fixed until the next lens adjustment.
+4. Select the preferred view, refine and compare again. For JCC, swing in the cross cylinder and flip it on the open eye. View 1 is before the flip and View 2 is after it.
 
-**Patient view** shows the simulated chart with logMAR and metric acuity labels. Prism comparisons use top and bottom. The inset shows the simulated image. Select it for a larger view. During chart reading, compare the inset with the sharp examiner chart. Open **History** to replay a presentation. **Ask again** repeats the same comparison. Confirm **Finish & review** to lock the active row and reveal the score, advice and **Optics**. **Next patient** resets the instrument and history.
+**Patient view** shows the simulated chart with logMAR and metric acuity labels. Prism comparisons use top and bottom. The inset shows the simulated image. Select it for a larger view. During chart reading, compare the inset with the sharp examiner chart. Open **History** to replay a presentation. **Ask again** repeats the same comparison. Confirm **Finish & review** to lock the active view and reveal the score, advice and **Optics**. **Next patient** resets the instrument and history.
 
 ## Distance acuity
 

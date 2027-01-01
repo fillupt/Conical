@@ -15,6 +15,7 @@ import {
   eyes,
   loadPair,
   other,
+  viewNumber,
   patient,
   start,
   vision,
@@ -110,7 +111,7 @@ export function Phoropter() {
   const locked = motion.running || replay !== null || review;
   const [notice, notify] = useState("");
   const report = useRef<HTMLDivElement>(null);
-  const firstSwap = useRef(true);
+
   const step = replay ?? log.length - 1;
   const past = log.slice(0, step + 1).reverse();
   const lastReply = past.find((t) => t.reply || t.reading);
@@ -119,8 +120,8 @@ export function Phoropter() {
     if (
       locked ||
       !window.confirm(
-        "Lock row " +
-          s.active +
+        "Lock View " +
+          viewNumber(s.active) +
           " as your final prescription and reveal the results? You can replay this attempt but cannot edit it.",
       )
     )
@@ -216,20 +217,12 @@ export function Phoropter() {
   ) {
     if (locked) return;
     const event = { label, group, compare, ...stamp() };
-    const swapped = apply(s).rows !== s.rows;
-    const hint =
-      swapped && firstSwap.current && label !== "Set from ret" && label !== "Habitual Rx";
-    if (hint) firstSwap.current = false;
-    notify(
-      hint
-        ? "The previous prescription moved to row " + other(active) + ". Switch A/B to compare."
-        : "",
-    );
-
+    notify("");
     save((events) => adjust(events, event, apply));
   }
   function recall(row: Row) {
-    if (row !== active) edit("Switch to " + row, (b) => ({ ...b, active: row }), undefined, "row");
+    if (row !== active)
+      edit("Select View " + viewNumber(row), (b) => ({ ...b, active: row }), undefined, "row");
   }
   function reset(o: Options = options) {
     if (
@@ -239,7 +232,7 @@ export function Phoropter() {
     )
       return;
     notify("");
-    firstSwap.current = true;
+
     next(patient(newId(), o.category, undefined, o));
     configure(o);
     setStarting(true);
@@ -296,15 +289,21 @@ export function Phoropter() {
     if (bothOpen) return "";
     if (duo) return duochrome(v.image);
     if (!compared.compare) return "";
+    if (compared.compare !== "flip") {
+      // Keep the reply tied to the numbered lenses regardless of which is visible.
+      const first = vision({ ...s, active: "A" }, person, effort);
+      const second = vision({ ...s, active: "B" }, person, effort);
+      return preference(first.views[v.best], second.views[v.best], person.pupil).message;
+    }
     const before = vision(log[presentation - 1].state, person, effort);
     if (!before.image) return "";
     return preference(before.image, v.image, person.pupil).message;
   }
   const response = locked || bothRet ? "" : answer();
   const views =
-    !special && compared?.compare
-      ? compared.compare === "row"
-        ? `View 1 = ${other(active)} · View 2 = ${active}`
+    !special && v.image && compared?.compare
+      ? compared.compare !== "flip"
+        ? `View 1 · ${formatRx(rows.A[v.best])} / View 2 · ${formatRx(rows.B[v.best])}`
         : eyes
             .filter((e) => s[e].arm.in && s[e].aux !== 1)
             .map((e) => {
@@ -330,8 +329,10 @@ export function Phoropter() {
               : duo
                 ? "Are the letters clearer on red or green?"
                 : response
-                  ? views || "Ready to ask the patient."
-                  : "Switch A/B or flip the JCC on an open eye to compare two views.";
+                  ? compared.compare === "lens"
+                    ? "View 1 · Previous prescription. View 2 · Adjusted prescription. Ready to compare."
+                    : views || "Ready to ask the patient."
+                  : "Adjust the sphere or flip the JCC to compare views.";
   useLayoutEffect(() => {
     function stop(e: WheelEvent) {
       if (
@@ -455,10 +456,11 @@ export function Phoropter() {
                 <button
                   className="reading"
                   key={row}
+                  aria-label={`View ${viewNumber(row)} · R ${formatRx(rows[row].R)} · L ${formatRx(rows[row].L)} · Add ${formatD(rows[row].add)}`}
                   aria-pressed={active === row}
                   onClick={() => recall(row)}
                 >
-                  <strong>{row}</strong>
+                  <strong>{viewNumber(row)}</strong>
                   {motion.running ? (
                     "Setting…"
                   ) : (
@@ -470,8 +472,8 @@ export function Phoropter() {
                 </button>
               ))}
             </div>
-            <button onClick={() => recall(other(active))} title="Switch prescriptions">
-              <ArrowLeftRight size={18} /> A/B
+            <button onClick={() => recall(other(active))} title="Switch views">
+              <ArrowLeftRight size={18} /> 1/2
             </button>
             <button
               title={"Undo " + current.label}
@@ -558,7 +560,7 @@ export function Phoropter() {
           )}
           {notice && !locked && <span>{notice} </span>}
           {!motion.running && warnings.length > 0 && <strong>{warnings.join(" ")} </strong>}
-          {!locked && !bothRet && <span>{prompt} </span>}
+          {!locked && !bothRet && !current.reply && <span>{prompt} </span>}
           {lastReply && (
             <>
               Last response · {lastReply.label} · {lastReply.reply ?? lastReply.reading?.reply}{" "}
@@ -587,7 +589,7 @@ export function Phoropter() {
           )}
           {review ? (
             <>
-              <b>Final row {log.at(-1)!.state.active} locked</b>
+              <b>Final View {viewNumber(log.at(-1)!.state.active)} locked</b>
               <button onClick={() => reset()}>Next patient</button>
             </>
           ) : (

@@ -1,5 +1,5 @@
 import { accuracy } from "@/lib/clinical";
-import { eyes, vision, type Event, type Patient } from "@/lib/instrument";
+import { eyes, viewNumber, vision, type Event, type Patient } from "@/lib/instrument";
 import { formatD, formatRx, residualRx, sphericalEquivalent } from "@/lib/optics";
 import { label } from "@/lib/targets";
 import { blur } from "@/lib/preference";
@@ -30,11 +30,11 @@ export function Review({
           /100
         </h3>
         <p>
-          Row {s.active} · Mean of both eye scores. Each 0.50 D of residual RMS power costs 25
-          points per eye. Formative only.
+          View {viewNumber(s.active)} · Mean of both eye scores. Each 0.50 D of residual RMS power
+          costs 25 points per eye. Formative only.
         </p>
         <p>
-          Technique summary · {events.filter((t) => t.compare === "row").length} row switches ·{" "}
+          Technique summary · {events.filter((t) => t.compare === "row").length} view switches ·{" "}
           {events.filter((t) => t.compare === "flip").length} JCC flips ·{" "}
           {events.filter((t) => t.reply).length} replies ·{" "}
           {events.filter((t) => t.reading?.record).length} VA records. These counts do not affect
@@ -51,7 +51,7 @@ export function Review({
                   <b>
                     {r.eye} · {r.record}
                   </b>{" "}
-                  · Row {state.active} ·{" "}
+                  · View {viewNumber(state.active)} ·{" "}
                   {eyes
                     .filter((e) => state[e].aux !== 1)
                     .map((e) => e + " " + formatRx(state.rows[state.active][e]))

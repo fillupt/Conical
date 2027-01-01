@@ -3,6 +3,7 @@ import {
   auxiliary,
   eyes,
   type Eye,
+  type Event,
   type Dial,
   type Instrument,
   turn,
@@ -14,7 +15,7 @@ type Edit = (
   label: string,
   apply: (s: Instrument) => Instrument,
   group?: number,
-  compare?: "row" | "flip",
+  compare?: Event["compare"],
 ) => void;
 let serial = 0;
 function Action({
@@ -300,7 +301,7 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
         y={cy}
         label={label}
         value={value}
-        step={(n, id) => edit(label, (b) => turn(b, e, d, n), id)}
+        step={(n, id) => edit(label, (b) => turn(b, e, d, n), id, d === "aux" ? undefined : "lens")}
         angle={angle}
       >
         {children}
@@ -588,7 +589,7 @@ export function Mechanics({ state, edit }: { state: Instrument; edit: Edit }) {
         y={111}
         label="Linked add"
         value={formatD(add)}
-        step={(n, id) => edit("ADD", (b) => turn(b, "R", "add", n), id)}
+        step={(n, id) => edit("ADD", (b) => turn(b, "R", "add", n), id, "lens")}
       >
         <Knob r={37} rotation={add * 60}>
           <text y="5">ADD</text>
