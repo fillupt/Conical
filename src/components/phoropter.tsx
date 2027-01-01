@@ -314,25 +314,30 @@ export function Phoropter() {
             })
             .join(" ")
       : "";
-  const prompt = motion.running
-    ? "Setting retinoscopy · occlusion removed · both eyes open · fitting RET +1.50 D."
+  const comparisonHint = bothRet
+    ? "Clear RET before comparing."
     : !v.image
-      ? "Both eyes are occluded. Turn one auxiliary dial to O."
-      : v.prism
-        ? `Which is clearer, top (${v.top}) or bottom (${v.bottom})?`
-        : v.crossGrid
-          ? "Which lines are clearer, horizontal or vertical?"
-          : s.near && !response
-            ? "Select ±.50 for the crossed lines. Turn Near target off for distance acuity."
-            : bothOpen
-              ? "Occlude the fellow eye (OC) for monocular comparison."
-              : duo
-                ? "Are the letters clearer on red or green?"
-                : response
-                  ? compared.compare === "lens"
-                    ? "View 1 · Previous prescription. View 2 · Adjusted prescription. Ready to compare."
-                    : views || "Ready to ask the patient."
-                  : "Adjust the sphere or flip the JCC to compare views.";
+      ? "Open the testing eye."
+      : s.near && !response
+        ? "Select ±.50 for the crossed lines."
+        : bothOpen && !special
+          ? "Occlude the fellow eye to compare."
+          : "Adjust sphere or flip the JCC to compare.";
+  const question = v.prism
+    ? "Which is clearer, top or bottom?"
+    : v.crossGrid
+      ? "Which lines are clearer, horizontal or vertical?"
+      : duo
+        ? "Are the letters clearer on red or green?"
+        : "Which is clearer, 1 or 2?";
+  const auxiliaryStatus = eyes
+    .map(
+      (e) =>
+        e +
+        " " +
+        ["open", "occluded", "RET +1.50 D", "6Δ base up", "fixed cross cylinder"][s[e].aux],
+    )
+    .join(" · ");
   useLayoutEffect(() => {
     function stop(e: WheelEvent) {
       if (
@@ -420,11 +425,6 @@ export function Phoropter() {
           </dialog>
           <PatientOptions dialog={settings} options={options} apply={reset} />
           <Mechanics state={s} edit={edit} />
-          {motion.running && (
-            <strong role="status">
-              Setting retinoscopy · occlusion removed · both eyes open · fitting RET +1.50 D
-            </strong>
-          )}
           <section className="console">
             <button
               className="patient-inset"
@@ -437,19 +437,7 @@ export function Phoropter() {
               }}
             >
               {preview}
-              <small>
-                {!v.image
-                  ? "Occluded"
-                  : v.prism
-                    ? "6Δ BU · " + v.bottom
-                    : v.crossGrid
-                      ? "40 cm · Cross"
-                      : s.near
-                        ? "40 cm · Letters"
-                        : duo
-                          ? "Duochrome"
-                          : "Patient view"}
-              </small>
+              <small>Patient view</small>
             </button>
             <div>
               {(["A", "B"] as const).map((row) => (
@@ -461,14 +449,7 @@ export function Phoropter() {
                   onClick={() => recall(row)}
                 >
                   <strong>{viewNumber(row)}</strong>
-                  {motion.running ? (
-                    "Setting…"
-                  ) : (
-                    <Readout
-                      pair={rows[row]}
-                      prev={active === row ? rows[other(row)] : undefined}
-                    />
-                  )}
+                  <Readout pair={rows[row]} prev={active === row ? rows[other(row)] : undefined} />
                 </button>
               ))}
             </div>
@@ -480,7 +461,7 @@ export function Phoropter() {
               aria-label="Undo"
               disabled={log.length === 1}
               onClick={() => {
-                notify("Undid " + current.label + ".");
+                notify(current.reply ? "Reply undone." : "Undid " + current.label + ".");
                 save(log.slice(0, -1));
               }}
             >
@@ -488,7 +469,8 @@ export function Phoropter() {
             </button>
             <button
               className="primary"
-              aria-describedby="comparison-status"
+              title={response ? question : comparisonHint}
+              aria-describedby="comparison-help"
               disabled={!response}
               onClick={() => {
                 setStarting(false);
@@ -518,7 +500,8 @@ export function Phoropter() {
             </button>
             <button
               disabled={!!unavailable}
-              aria-describedby="comparison-status"
+              title={unavailable || "Read the smallest line"}
+              aria-describedby="chart-help"
               onClick={() => {
                 if (
                   warnings.length &&
@@ -554,21 +537,26 @@ export function Phoropter() {
             }}
           />
         </div>
+        <span className="sr-only" role="status">
+          {auxiliaryStatus}
+        </span>
+        <span className="sr-only" id="comparison-help">
+          {response ? question : comparisonHint}
+        </span>
+        <span className="sr-only" id="chart-help">
+          {unavailable}
+        </span>
         <output id="comparison-status" aria-live="polite">
-          {!motion.running && current.label === "Set from ret" && (
-            <b>Occlusion removed · both eyes open. </b>
-          )}
           {notice && !locked && <span>{notice} </span>}
-          {!motion.running && warnings.length > 0 && <strong>{warnings.join(" ")} </strong>}
-          {!locked && !bothRet && !current.reply && <span>{prompt} </span>}
           {lastReply && (
             <>
-              Last response · {lastReply.label} · {lastReply.reply ?? lastReply.reading?.reply}{" "}
+              <span>{lastReply === current ? "Patient" : "Last reply"} · </span>“
+              {lastReply.reply ?? lastReply.reading?.reply}”
             </>
           )}
           {lastVA && (
             <b>
-              Recorded VA · {lastVA.eye} {lastVA.record}
+              VA · {lastVA.eye} {lastVA.record}
             </b>
           )}
         </output>

@@ -440,8 +440,22 @@ html {
   line-height: 1.5;
   padding: 0.35em 0;
 }
-.scope-desk output strong {
-  color: #ffd094;
+.scope-desk output:empty {
+  display: none;
+}
+.scope-desk output b {
+  margin-inline-start: 1em;
+}
+.scope-desk output b:first-child {
+  margin-inline-start: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .occluder {
+    transition: transform 0.28s ease-in-out;
+  }
+  [aria-busy="true"] .occluder {
+    transition-duration: 0.48s;
+  }
 }
 .scope-desk .history-row span:first-child {
   color: #c5d6e0;

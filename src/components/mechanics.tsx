@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   auxiliary,
   eyes,
@@ -286,6 +286,26 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
   const x = (v: number) => (e === "R" ? v : 1120 - v);
   const rx = s.rows[s.active][e],
     { aux, arm } = s[e];
+  const dialMarks = useRef<SVGGElement>(null);
+  const previousAux = useRef(aux);
+  useLayoutEffect(() => {
+    const wheel = dialMarks.current;
+    // Move through the fewest detents, including across the O / ±.50 boundary.
+    const steps = ((aux - previousAux.current + 7) % 5) - 2;
+    previousAux.current = aux;
+    if (!wheel || !steps || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const options = { duration: aux === 2 ? 420 : 240, easing: "ease-out" };
+    const move = (node: Element, degrees: number) =>
+      node.animate(
+        [{ transform: "rotate(" + degrees + "deg)" }, { transform: "rotate(0deg)" }],
+        options,
+      );
+    const motions = [
+      move(wheel, steps * 72),
+      ...Array.from(wheel.querySelectorAll("text"), (node) => move(node, -steps * 72)),
+    ];
+    return () => motions.forEach((motion) => motion.cancel());
+  }, [aux]);
   function dial(
     d: Dial,
     cx: number,
@@ -369,25 +389,30 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
         -1,
       )}
       <g transform={`translate(${lensX} ${lensY})`} pointerEvents="none">
-        {aux === 1 ? (
-          <circle r="70" fill="#030405" />
-        ) : (
-          <>
-            {aux !== 0 && (
-              <circle
-                className="aux-ring"
-                r="67"
-                stroke="#9ad6e1"
-                strokeWidth="3"
-                fill="#62bddf"
-                fillOpacity=".14"
-              />
-            )}
-            <text y="6" fontSize="19" fill="#ceeef2">
-              {["", "", "RET", "6Δ BU", "±0.50"][aux]}
-            </text>
-          </>
-        )}
+        <clipPath id={e + "-aperture"}>
+          <circle r="70" />
+        </clipPath>
+        <g clipPath={`url(#${e}-aperture)`}>
+          {aux > 1 && (
+            <circle
+              className="aux-ring"
+              r="67"
+              stroke="#9ad6e1"
+              strokeWidth="3"
+              fill="#62bddf"
+              fillOpacity=".14"
+            />
+          )}
+          <text y="6" fontSize="19" fill="#ceeef2">
+            {["", "", "RET", "6Δ BU", "±0.50"][aux]}
+          </text>
+          <circle
+            className="occluder"
+            r="71"
+            fill="#030405"
+            style={{ transform: `translateY(${aux === 1 ? 0 : -144}px)` }}
+          />
+        </g>
       </g>
       <Window x={lensX} y={401} value={rx.cylinder ? padAxis(rx.axis) + "°" : "—"} w={77} />
       {dial(
@@ -402,25 +427,27 @@ function Half({ eye: e, state: s, edit }: { eye: Eye; state: Instrument; edit: E
         </Knob>,
         45,
       )}
-      {auxiliary.map((a, i) => {
-        const angle = ((i - aux) * Math.PI * 2) / 5;
-        return (
-          <Action
-            key={a}
-            label={e + " " + ["clear", "occlude", "retinoscopy", "prism", "cross cylinder"][i]}
-            run={() => edit(e + " " + a, (b) => turn(b, e, "aux", i - aux))}
-          >
-            <g
-              transform={`translate(${x(305) + 40 * Math.sin(angle)} ${82 - 40 * Math.cos(angle)})`}
-            >
-              <circle r="20" fill="transparent" />
-              <text y="5" fill={i === aux ? "#a5e4d7" : "#f2efe7"} fontSize="13">
-                {a}
-              </text>
-            </g>
-          </Action>
-        );
-      })}
+      <g transform={`translate(${x(305)} 82)`}>
+        <g ref={dialMarks}>
+          {auxiliary.map((a, i) => {
+            const angle = ((i - aux) * Math.PI * 2) / 5;
+            return (
+              <Action
+                key={a}
+                label={e + " " + ["clear", "occlude", "retinoscopy", "prism", "cross cylinder"][i]}
+                run={() => edit(e + " " + a, (b) => turn(b, e, "aux", i - aux))}
+              >
+                <g transform={`translate(${40 * Math.sin(angle)} ${-40 * Math.cos(angle)})`}>
+                  <circle r="20" fill="transparent" />
+                  <text y="5" fill={i === aux ? "#a5e4d7" : "#f2efe7"} fontSize="13">
+                    {a}
+                  </text>
+                </g>
+              </Action>
+            );
+          })}
+        </g>
+      </g>
       <path d={`M${x(305) - 7} 11h14l-7 10Z`} fill="#b5f5dc" />
       <g
         style={{
